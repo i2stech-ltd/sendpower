@@ -21,32 +21,26 @@ git clone <your-github-repository-url>
 cd <your-repository-directory>
 ```
 
-### Step 2: Configure Your Environment
+### Step 2: Run the Seamless Setup Wizard
 
-Copy the `config.example.env` file to a new file named `config.env`.
+This is the **only** command you need to run to get your system online. It will launch an interactive wizard that:
 
-```bash
-cp config.example.env config.env
-```
-
-Now, edit `config.env` with your own settings. You **must** provide your Cloudflare API credentials and your root domain.
-
-### Step 3: Run the Automated First-Time Setup
-
-This is the **only** command you need to run to get your system online. It will install dependencies, provision your server, and send a test email to confirm success.
+1.  Gathers your Cloudflare credentials and domain.
+2.  Generates your `config.env` file automatically.
+3.  Installs all dependencies.
+4.  Provisions all necessary DNS records.
+5.  Sends a confirmation email to an address you provide.
 
 ```bash
 bash install.sh
 ```
 
-The script will prompt you for a destination email address for the test message. Upon completion, your system is live.
+Upon completion, your system is live and ready.
 
-### Step 4: Regular Sending Operations
+### Step 3: Regular Sending Operations
 
-For all future email campaigns, use the `run.sh` script.
+For all future email campaigns, simply use the `run.sh` script. This will start the main sending engine.
 
 ```bash
 bash run.sh
 ```
-
-This script starts the main sending engine.
