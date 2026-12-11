@@ -99,22 +99,16 @@ def upsert_record(zone_id: str, token: str, rtype: str, name: str, content: str,
             print(f"[WARN] could not delete duplicate {rtype} {name}: {e}")
 
 
-def read_dkim_value(send_domain: str) -> str:
-    p = Path(f"/etc/opendkim/keys/{send_domain}/default.txt")
-    if not p.exists():
-        raise FileNotFoundError(f"DKIM public key not found at {p}. Run deploy.sh or generate keys first.")
-    raw = p.read_text(encoding="utf-8", errors="replace")
-    # Extract quoted chunks inside parentheses
-    chunks = []
-    for m in re_findall(r'"([^"]+)"', raw):
-        chunks.append(m)
-    if chunks:
-        return "".join(chunks).strip()
-    # fallback: single-line p=...
-    m = re_search(r"(v=DKIM1[^;]*;[\s\S]*?p=[A-Za-z0-9+/=]+)", raw)
-    if m:
-        return re_sub(r"\s+", "", m.group(1))
-    raise RuntimeError(f"Unable to parse DKIM TXT from {p}")
+def read_dkim_value() -> str:
+    """Reads the pre-formatted DKIM DNS record value from the generated file."""
+    # The dkim_key_gen.py script saves the exact DNS value here.
+    dns_record_path = ROOT / "dkim_keys" / "dkim.dns"
+    if not dns_record_path.exists():
+        raise FileNotFoundError(
+            f"DKIM DNS record not found at {dns_record_path}. "
+            "Run `python3 engine/dkim_key_gen.py` first."
+        )
+    return dns_record_path.read_text(encoding="utf-8").strip()
 
 
 def re_findall(pattern, text):

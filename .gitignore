@@ -21,6 +21,7 @@ data/senders.txt
 # --- Cryptographic Keys ---
 # Ignore private keys used for DKIM signing.
 /dkim_keys/
+/dkim_keys/
 
 # --- Python ---
 # Ignore Python cache files, compiled files, and virtual environments.
