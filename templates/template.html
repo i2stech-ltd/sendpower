@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{subject}}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f9;padding:24px 0;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:32px;">
+            <tr>
+              <td>
+                <p style="margin:0 0 16px 0;">Hi {{first_name}},</p>
+                <p style="margin:0 0 16px 0;">I noticed you're using {{company}}, and I wanted to share something that might be helpful.</p>
+                <p style="margin:0 0 16px 0;">We help teams like yours simplify their email infrastructure and improve deliverability with our open-source mailer.</p>
+                <p style="margin:0 0 24px 0;">Would you be open to a brief chat next week to explore how we can help you achieve your email goals? </p>
+                <p style="margin:0 0 4px 0;">Best,</p>
+                <p style="margin:0;">{{sender_name}}</p>
+                <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+                <p style="margin:0;font-size:12px;color:#6b7280;line-height:1.5;">
+                  You received this message because you were contacted by {{sender_name}}.
+                  If you’d prefer not to hear from us again, you can <a href="{{unsubscribe_url}}" style="color:#2563eb;">unsubscribe here</a>.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

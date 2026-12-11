@@ -1,0 +1,8 @@
+2026-12-11T11:04:02.520312+00:00 DRY_RUN to=jane@example.com return_path=bounce+F0yvyBKlfCvqr71lOrDLA-UUOZQ9p1RZ@bounces.m1.example.com msgid=<179698704251.19140.505599614559224226@m1.example.com>
+2026-12-11T11:04:02.521687+00:00 WORKER_DONE mx=example.com processed=1
+2026-12-11T11:04:02.526403+00:00 DRY_RUN to=john@example.net return_path=bounce+JweefuBiN3MYDqbIe9eHYkAuN4ehgLk4@bounces.m1.example.com msgid=<179698704251.19140.12139869354116132649@m1.example.com>
+2026-12-11T11:04:02.526914+00:00 WORKER_DONE mx=example.net processed=1
+2026-12-11T11:20:58.343203+00:00 DRY_RUN to=jane@example.com return_path=bounce+am2MWTl6KvcQCzr2ysGe6lvYyOlOG7d_@bounces.m1.example.com msgid=<179698805834.20052.15178903811618966699@m1.example.com>
+2026-12-11T11:20:58.346890+00:00 DRY_RUN to=john@example.net return_path=bounce+6dMeKHT5pvJmVdSA5k20kt_DOxmOEVeL@bounces.m1.example.com msgid=<179698805834.20052.3765510716489981506@m1.example.com>
+2026-12-11T11:21:01.040264+00:00 WORKER_DONE mx=example.com processed=1
+2026-12-11T11:21:01.052976+00:00 WORKER_DONE mx=example.net processed=1

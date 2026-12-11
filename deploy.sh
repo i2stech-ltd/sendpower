@@ -1,0 +1,370 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Turnkey Mailer one-command bootstrapper
+# Usage: sudo ./deploy.sh
+# Idempotent-ish: safe to re-run on a clean/mostly-clean Ubuntu/Debian VPS.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+if [[ ! -f ./config.env ]]; then
+  echo "[ERROR] config.env not found. Copy/edit config.env first."
+  exit 1
+fi
+
+# shellcheck disable=SC1091
+set -a
+source ./config.env
+set +a
+
+ROOT_DOMAIN="${ROOT_DOMAIN:-}"
+SENDING_SUBDOMAIN="${SENDING_SUBDOMAIN:-}"
+CF_API_TOKEN="${CF_API_TOKEN:-}"
+CF_ZONE_ID="${CF_ZONE_ID:-}"
+DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
+MAX_CONCURRENCY_PER_MX="${MAX_CONCURRENCY_PER_MX:-2}"
+BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
+UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
+
+if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
+  echo "[ERROR] Set ROOT_DOMAIN in config.env"
+  exit 1
+fi
+if [[ -z "$CF_API_TOKEN" || "$CF_API_TOKEN" == "your_scoped_dns_edit_token" ]]; then
+  echo "[ERROR] Set CF_API_TOKEN in config.env"
+  exit 1
+fi
+if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "your_zone_id" ]]; then
+  echo "[ERROR] Set CF_ZONE_ID in config.env"
+  exit 1
+fi
+
+if [[ -n "$SENDING_SUBDOMAIN" ]]; then
+  SEND_DOMAIN="${SENDING_SUBDOMAIN}.${ROOT_DOMAIN}"
+else
+  SEND_DOMAIN="${ROOT_DOMAIN}"
+fi
+MAIL_HOST="mail.${SEND_DOMAIN}"
+BOUNCE_DOMAIN="bounces.${SEND_DOMAIN}"
+SENDER_USER="${SENDER_USER:-hello}"
+
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+  echo "[ERROR] Run as root: sudo ./deploy.sh"
+  exit 1
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "=== [1/9] Preflight: OS, hostname, IP, port 25 ==="
+if [[ -f /etc/os-release ]]; then . /etc/os-release; echo "OS: ${PRETTY_NAME:-unknown}"; fi
+SERVER_IP="$(curl -fsS https://api.ipify.org || true)"
+if [[ -z "$SERVER_IP" ]]; then
+  SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+fi
+if [[ -z "$SERVER_IP" ]]; then
+  echo "[ERROR] Could not determine server IP."
+  exit 1
+fi
+echo "Public IP: ${SERVER_IP}"
+
+hostnamectl set-hostname "${MAIL_HOST}" || true
+echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts.tmp.$$ || true
+# de-dupe hosts entry
+if ! grep -qE "\s${MAIL_HOST}(\s|$)" /etc/hosts; then
+  echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts
+fi
+rm -f /etc/hosts.tmp.$$ || true
+
+# Port 25 outbound check (non-fatal warning but strongly recommended)
+if timeout 5 bash -c "</dev/tcp/gmail-smtp-in.l.google.com/25" 2>/dev/null; then
+  echo "[PASS] Outbound port 25 reachable."
+else
+  echo "[WARN] Outbound port 25 appears blocked. Many VPS providers block it by default."
+  echo "       Unblock/request port 25 before expecting real delivery."
+fi
+
+echo "=== [2/9] Install packages ==="
+apt-get update -y
+apt-get install -y --no-install-recommends \
+  ca-certificates curl dnsutils git jq python3 python3-venv python3-pip \
+  postfix opendkim opendkim-tools mailutils certbot python3-certbot-nginx \
+  ufw rsyslog fail2ban nginx
+
+echo "=== [3/9] Create runtime user/dirs ==="
+id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
+mkdir -p /opt/turnkey-mailer
+# Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
+rsync -a --exclude '.git' --exclude '__pycache__' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a "$SCRIPT_DIR/." /opt/turnkey-mailer/
+mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
+chown -R mailer:mailer /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
+chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
+
+echo "=== [4/9] Configure OpenDKIM keys ==="
+mkdir -p "/etc/opendkim/keys/${SEND_DOMAIN}"
+if [[ ! -f "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" ]]; then
+  opendkim-genkey -b 2048 -d "${SEND_DOMAIN}" -D "/etc/opendkim/keys/${SEND_DOMAIN}" -s default -v
+  echo "Generated DKIM key for ${SEND_DOMAIN}"
+else
+  echo "DKIM key already exists for ${SEND_DOMAIN}"
+fi
+chown -R opendkim:opendkim /etc/opendkim
+chmod 700 /etc/opendkim/keys
+chmod 600 "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" || true
+
+cat > /etc/opendkim.conf <<EOF
+Syslog                  yes
+UMask                   007
+Mode                    sv
+Canonicalization        relaxed/simple
+AutoRestart             yes
+AutoRestartRate         10/1h
+Background              yes
+DNSTimeout              5
+SignatureAlgorithm      rsa-sha256
+OversignHeaders         From
+UserID                  opendkim:opendkim
+KeyTable                /etc/opendkim/key.table
+SigningTable            refile:/etc/opendkim/signing.table
+ExternalIgnoreList      /etc/opendkim/trusted.hosts
+InternalHosts           /etc/opendkim/trusted.hosts
+Socket                  inet:8891@localhost
+EOF
+
+echo "default._domainkey.${SEND_DOMAIN} ${SEND_DOMAIN}:default:/etc/opendkim/keys/${SEND_DOMAIN}/default.private" > /etc/opendkim/key.table
+echo "*@${SEND_DOMAIN} default._domainkey.${SEND_DOMAIN}" > /etc/opendkim/signing.table
+cat > /etc/opendkim/trusted.hosts <<EOF
+127.0.0.1
+localhost
+${MAIL_HOST}
+${SEND_DOMAIN}
+EOF
+
+echo "=== [5/9] Configure Postfix (main mail host + send-only defaults) ==="
+# Basic safe defaults; operator should review
+postconf -e "myhostname = ${MAIL_HOST}"
+postconf -e "mydomain = ${SEND_DOMAIN}"
+postconf -e "myorigin = ${SEND_DOMAIN}"
+postconf -e "inet_interfaces = all"
+postconf -e "inet_protocols = ipv4"
+postconf -e "mydestination = localhost.\$mydomain, localhost, ${MAIL_HOST}"
+postconf -e "relayhost ="
+postconf -e "mynetworks = 127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128"
+postconf -e "home_mailbox ="
+postconf -e "mailbox_size_limit = 0"
+postconf -e "recipient_delimiter = +"
+postconf -e "smtpd_banner = \$myhostname ESMTP"
+postconf -e "biff = no"
+postconf -e "append_dot_mydomain = no"
+postconf -e "readme_directory = no"
+postconf -e "compatibility_level = 3.6"
+
+# TLS (opportunistic for outbound; cert for inbound/STARTTLS if present)
+# smtp_tls_security_level=may preserves deliverability to legacy receivers while preferring STARTTLS.
+postconf -e "smtp_tls_security_level = may"
+postconf -e "smtp_tls_loglevel = 1"
+postconf -e "smtp_tls_note_starttls_offer = yes"
+postconf -e "smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache"
+postconf -e "smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt"
+postconf -e "smtpd_tls_security_level = may"
+postconf -e "smtpd_tls_auth_only = yes"
+postconf -e "smtpd_tls_session_cache_database = btree:${data_directory}/smtpd_scache"
+postconf -e "smtpd_tls_protocols = !SSLv2,!SSLv3,!TLSv1,!TLSv1.1"
+postconf -e "smtp_tls_protocols = !SSLv2,!SSLv3,!TLSv1,!TLSv1.1"
+postconf -e "smtpd_tls_mandatory_protocols = !SSLv2,!SSLv3,!TLSv1,!TLSv1.1"
+postconf -e "smtp_tls_mandatory_protocols = !SSLv2,!SSLv3,!TLSv1,!TLSv1.1"
+postconf -e "tls_preempt_cipherlist = yes"
+
+# DKIM milter
+postconf -e "milter_default_action = accept"
+postconf -e "milter_protocol = 6"
+postconf -e "smtpd_milters = inet:127.0.0.1:8891"
+postconf -e "non_smtpd_milters = inet:127.0.0.1:8891"
+
+# Throttling / queue sanity for warm-up (protect IP reputation)
+postconf -e "default_destination_concurrency_limit = ${MAX_CONCURRENCY_PER_MX}"
+postconf -e "smtp_destination_concurrency_limit = ${MAX_CONCURRENCY_PER_MX}"
+postconf -e "default_destination_rate_delay = 2s"
+postconf -e "default_destination_recipient_limit = 20"
+postconf -e "smtp_extra_recipient_limit = 20"
+postconf -e "maximal_queue_lifetime = 3d"
+postconf -e "bounce_queue_lifetime = 2d"
+postconf -e "minimal_backoff_time = 300s"
+postconf -e "maximal_backoff_time = 4000s"
+postconf -e "queue_run_delay = 300s"
+
+# Basic hardening (not an open relay; minimal attack surface)
+postconf -e "disable_vrfy_command = yes"
+postconf -e "smtpd_helo_required = yes"
+postconf -e "smtpd_delay_reject = yes"
+postconf -e "smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination"
+postconf -e "smtpd_recipient_restrictions = permit_mynetworks, reject_unauth_destination, reject_non_fqdn_recipient, reject_unknown_recipient_domain"
+postconf -e "smtpd_sender_restrictions = permit_mynetworks, reject_non_fqdn_sender, reject_unknown_sender_domain"
+postconf -e "smtp_helo_name = ${MAIL_HOST}"
+postconf -e "smtp_dns_support_level = enabled"
+postconf -e "smtp_host_lookup = dns"
+
+# Handle bounces.<domain> as local/virtual domain for VERP return-path capture
+# recipient_delimiter=+ means bounce+TOKEN@bounces.domain maps to bounce@bounces.domain.
+# Also accept RFC-required role addresses on the sending domain.
+postconf -e "virtual_alias_domains = ${BOUNCE_DOMAIN} ${SEND_DOMAIN}"
+postconf -e "virtual_alias_maps = hash:/etc/postfix/virtual_aliases"
+
+# Create alias maps
+cat > /etc/postfix/virtual_aliases <<EOF
+postmaster@${BOUNCE_DOMAIN} mailer
+abuse@${BOUNCE_DOMAIN} mailer
+bounce@${BOUNCE_DOMAIN} turnkey-bounce
+@${BOUNCE_DOMAIN} turnkey-bounce
+postmaster@${SEND_DOMAIN} mailer
+abuse@${SEND_DOMAIN} mailer
+unsub@${SEND_DOMAIN} turnkey-bounce
+unsubscribe@${SEND_DOMAIN} turnkey-bounce
+EOF
+
+postmap /etc/postfix/virtual_aliases
+
+# Pipe alias in /etc/aliases (local delivery target)
+if ! grep -q '^turnkey-bounce:' /etc/aliases 2>/dev/null; then
+  echo 'turnkey-bounce: "|/usr/bin/python3 /opt/turnkey-mailer/engine/bounce_handler.py"' >> /etc/aliases
+else
+  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/usr/bin/python3 /opt/turnkey-mailer/engine/bounce_handler.py"#' /etc/aliases
+fi
+newaliases || true
+
+# Ensure handler is readable/executable
+chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
+chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
+
+echo "=== [6/9] Provision Cloudflare DNS (idempotent upsert) ==="
+python3 /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
+
+echo "=== [7/9] Obtain/refresh TLS certs + configure HTTPS (best effort) ==="
+MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
+ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
+MTA_STS_MODE="${MTA_STS_MODE:-testing}"
+MTA_STS_MAX_AGE="${MTA_STS_MAX_AGE:-86400}"
+
+mkdir -p /var/www/html/.well-known
+cat > /var/www/html/.well-known/mta-sts.txt <<EOF
+version: STSv1
+mode: ${MTA_STS_MODE}
+mx: ${MAIL_HOST}
+max_age: ${MTA_STS_MAX_AGE}
+EOF
+
+# Basic nginx site for mail host (unsubscribe proxy) and mta-sts host (policy)
+cat > /etc/nginx/sites-available/turnkey-mailer <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${MAIL_HOST};
+    location /.well-known/mta-sts.txt { root /var/www/html; }
+    location /unsub { proxy_pass http://127.0.0.1:${UNSUB_HTTP_PORT}; proxy_set_header Host \$host; proxy_set_header X-Real-IP \$remote_addr; }
+    location /unsubscribe { proxy_pass http://127.0.0.1:${UNSUB_HTTP_PORT}; proxy_set_header Host \$host; proxy_set_header X-Real-IP \$remote_addr; }
+    location / { return 200 'ok'; add_header Content-Type text/plain; }
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${MTA_STS_HOST};
+    location /.well-known/mta-sts.txt { root /var/www/html; }
+    location / { return 404; }
+}
+EOF
+ln -sf /etc/nginx/sites-available/turnkey-mailer /etc/nginx/sites-enabled/turnkey-mailer
+rm -f /etc/nginx/sites-enabled/default || true
+nginx -t && systemctl enable nginx && systemctl restart nginx || echo "[WARN] nginx config test/restart failed"
+
+# Certbot (HTTP-01). MTA-STS cert is best-effort; it needs DNS propagation.
+if command -v certbot >/dev/null 2>&1; then
+  if certbot certonly --nginx -d "${MAIL_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
+    postconf -e "smtpd_tls_cert_file = /etc/letsencrypt/live/${MAIL_HOST}/fullchain.pem"
+    postconf -e "smtpd_tls_key_file = /etc/letsencrypt/live/${MAIL_HOST}/privkey.pem"
+  else
+    echo "[WARN] Certbot for ${MAIL_HOST} failed. Check DNS A/port 80. Continuing."
+  fi
+  if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
+    certbot certonly --nginx -d "${MTA_STS_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring || \
+      echo "[WARN] Certbot for ${MTA_STS_HOST} failed (DNS may not have propagated yet). Re-run after propagation."
+  fi
+fi
+
+echo "=== [8/9] Restart services + harden host ==="
+systemctl enable rsyslog >/dev/null 2>&1 || true
+systemctl restart rsyslog || true
+systemctl enable opendkim
+systemctl restart opendkim
+systemctl enable postfix
+systemctl restart postfix
+systemctl enable fail2ban >/dev/null 2>&1 || true
+systemctl restart fail2ban || true
+
+# Basic fail2ban jail for postfix abuse (uses local logs)
+mkdir -p /etc/fail2ban/jail.d
+cat > /etc/fail2ban/jail.d/turnkey-postfix.local <<'EOF'
+[postfix]
+enabled = true
+maxretry = 5
+findtime = 10m
+bantime = 1h
+EOF
+systemctl restart fail2ban || true
+
+# SSH hardening (minimal, safe-ish): disable password auth only if user explicitly opts in by creating /etc/turnkey-mailer.allow_ssh_hardening
+if [[ -f /etc/turnkey-mailer.allow_ssh_hardening ]]; then
+  sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config || true
+  systemctl reload ssh || systemctl reload sshd || true
+  echo "[INFO] SSH password auth disabled (flag file present)."
+else
+  echo "[INFO] SSH hardening skipped (create /etc/turnkey-mailer.allow_ssh_hardening to disable password auth)."
+fi
+
+# Unsubscribe HTTP endpoint service (simple, optional but useful)
+cat > /etc/systemd/system/turnkey-unsub.service <<EOF
+[Unit]
+Description=Turnkey Mailer unsubscribe endpoint
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/turnkey-mailer
+Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
+ExecStart=/usr/bin/python3 /opt/turnkey-mailer/engine/unsubscribe_server.py --host 127.0.0.1 --port ${UNSUB_HTTP_PORT} --config /opt/turnkey-mailer/config.env
+Restart=always
+RestartSec=2
+User=mailer
+Group=mailer
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable turnkey-unsub.service >/dev/null 2>&1 || true
+systemctl restart turnkey-unsub.service || true
+
+echo "=== [9/9] Firewall (UFW) basic rules ==="
+if command -v ufw >/dev/null 2>&1; then
+  ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null 2>&1 || true
+  ufw allow 25/tcp >/dev/null 2>&1 || true
+  ufw allow 80/tcp >/dev/null 2>&1 || true
+  ufw allow 443/tcp >/dev/null 2>&1 || true
+  # keep unsub endpoint local only; expose via reverse proxy if desired
+  ufw --force enable >/dev/null 2>&1 || true
+  ufw status || true
+fi
+
+echo
+echo "=== DEPLOYMENT COMPLETE ==="
+echo "Server IP:      ${SERVER_IP}"
+echo "Mail host:      ${MAIL_HOST}"
+echo "Sending domain: ${SEND_DOMAIN}"
+echo "Bounce domain:  ${BOUNCE_DOMAIN}"
+echo
+echo "IMPORTANT:"
+echo " 1) Set PTR/rDNS for ${SERVER_IP} -> ${MAIL_HOST} in your VPS provider panel (or configure PTR_PROVIDER in config.env and rerun)."
+echo " 2) Wait for DNS propagation, then run: python3 /opt/turnkey-mailer/engine/cf_provisioner.py --preflight-only"
+echo " 3) Dry-run send: python3 /opt/turnkey-mailer/engine/sender_worker.py --dry-run --config /opt/turnkey-mailer/config.env --recipients /opt/turnkey-mailer/recipients.csv --template /opt/turnkey-mailer/templates/template.html"
+echo " 4) Real send:    python3 /opt/turnkey-mailer/engine/sender_worker.py --config /opt/turnkey-mailer/config.env --recipients /opt/turnkey-mailer/recipients.csv --template /opt/turnkey-mailer/templates/template.html"
+echo
