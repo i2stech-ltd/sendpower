@@ -232,14 +232,13 @@ def preflight_or_warn(env: dict, strict: bool = False) -> bool:
     # DNS auth records
     for rtype, name in [("A", mh), ("MX", sd), ("TXT", sd), ("TXT", f"_dmarc.{sd}"), ("TXT", f"default._domainkey.{sd}"), ("MX", f"bounces.{sd}")]:
         try:
-            out = subprocess.check_output(["dig", "+short", rtype, name], text=True, timeout=10).strip()
-            if out:
-                print(f"[PREFLIGHT OK] {rtype} {name} has records")
-            else:
-                print(f"[PREFLIGHT WARN] {rtype} {name} has no visible record yet")
-                ok = False
-        except Exception:
-            print(f"[PREFLIGHT INFO] dig not available or lookup failed for {rtype} {name}")
+            dns.resolver.resolve(name, rtype)
+            print(f"[PREFLIGHT OK] {rtype} {name} has records")
+        except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN):
+            print(f"[PREFLIGHT WARN] {rtype} {name} has no visible record yet")
+            ok = False
+        except Exception as e:
+            print(f"[PREFLIGHT INFO] DNS lookup for {rtype} {name} failed: {e}")
 
     if strict and not ok:
         return False
