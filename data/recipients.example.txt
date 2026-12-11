@@ -1,0 +1,3 @@
+simple-subscriber1@example.com
+simple-subscriber2@example.com
+simple-subscriber3@example.com

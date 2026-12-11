@@ -121,20 +121,10 @@ def is_deliverable_domain(domain: str, cache: dict) -> bool:
 
 
 def read_recipients_from_data(data_dir: Path) -> list[dict]:
-    """Reads recipients from data/recipients.txt or data/recipients.csv."""
+    """Reads recipients from data/recipients.csv or data/recipients.txt."""
     recipients = []
-    txt_file = data_dir / "recipients.txt"
     csv_file = data_dir / "recipients.csv"
-
-    if txt_file.exists():
-        print(f"[INFO] Loading recipients from {txt_file}...")
-        with open(txt_file, 'r', encoding='utf-8') as f:
-            for line in f:
-                email = line.strip()
-                if email and "@" in email:
-                    recipients.append({"email": email, "first_name": "", "company": ""})
-        print(f"[INFO] Loaded {len(recipients)} recipients.")
-        return recipients
+    txt_file = data_dir / "recipients.txt"
 
     if csv_file.exists():
         print(f"[INFO] Loading recipients from {csv_file}...")
@@ -147,6 +137,18 @@ def read_recipients_from_data(data_dir: Path) -> list[dict]:
             print(f"[INFO] Loaded {len(recipients)} recipients.")
         except Exception as e:
             print(f"[ERROR] Could not parse {csv_file}: {e}")
+        return recipients
+
+    if txt_file.exists():
+        print(f"[INFO] Loading recipients from {txt_file}...")
+        with open(txt_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                email = line.strip()
+                if email and "@" in email:
+                    # For .txt files, we create a dictionary with just the email.
+                    # The template engine will use default fallbacks for other variables.
+                    recipients.append({"email": email})
+        print(f"[INFO] Loaded {len(recipients)} recipients.")
         return recipients
 
     return recipients

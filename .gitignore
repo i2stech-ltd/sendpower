@@ -5,6 +5,7 @@ config.env
 # Ignore actual data files to protect privacy.
 # The templates (e.g., recipients.example.csv) are kept in the repository.
 data/recipients.csv
+data/recipients.txt
 data/subjects.txt
 data/senders.txt
 
