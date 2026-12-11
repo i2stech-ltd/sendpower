@@ -6,9 +6,16 @@ config.env
 # The templates (e.g., recipients.example.csv) are kept in the repository.
 data/recipients.csv
 data/subjects.txt
-data/senders.txt --- Sensitive Data ---
-# Ignore recipient lists and other variable data.
-/data/
+data/senders.txt
+
+# Ignore runtime data and databases
+data/mailer.db
+data/sends_since_rotation.txt --- Sensitive Data ---
+# Ignore actual data files to protect privacy.
+# The templates (e.g., recipients.example.csv) are kept in the repository.
+data/recipients.csv
+data/subjects.txt
+data/senders.txt
 
 # --- Cryptographic Keys ---
 # Ignore private keys used for DKIM signing.

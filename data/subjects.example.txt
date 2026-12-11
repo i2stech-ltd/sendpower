@@ -1,0 +1,3 @@
+A special offer just for you, {{firstname}}!
+Your exclusive invitation is inside
+Is this the {{product}} you were looking for?
