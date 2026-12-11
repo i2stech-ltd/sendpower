@@ -1,90 +1,23 @@
-<<<<<<< HEAD
 # The Adaptive Deliverability Engine: The Unfair Advantage for Your Inbox
 
 This project is more than a mail server. It is a sophisticated, self-configuring, and fully automated email sending system designed to achieve one goal: **guaranteeing your message hits the inbox.**
 
-It combines a rock-solid, authenticated sending foundation with an "unscrupulous" layer of adaptive obfuscation, making it the most powerful and accessible deliverability solution available.
+It combines a rock-solid, authenticated sending foundation with an adaptive layer, making it a powerful and accessible deliverability solution.
 
 ## Core Features
 
-- **Zero-Setup Interactive Installation**: A single command (`python3 setup.py`) launches an interactive script that handles everything. No manual file editing required.
-- **Fully Automated DNS & Server Configuration**: Automatically provisions and configures all necessary DNS records (MX, SPF, DKIM, DMARC, etc.) via the Cloudflare API and sets up the mail server.
-- **The Adaptive Deliverability Engine**: A suite of advanced "unscrupulous" tactics to ensure your emails are indistinguishable from legitimate, human-sent mail.
-  - **Dynamic Content Spinning**: Intelligently rephrases email content to create unique variations for each send.
-  - **Advanced Link Cloaking**: Hides destination URLs behind stealth redirect links on your own tracking domain.
-  - **HTML Structure Randomization**: Subtly alters the HTML structure of each email to confuse content filters.
-- **Header & MIME Forging**:
-  - **Message-ID Forging**: Creates unique, human-like Message-IDs that mimic major email clients.
-  - **Header Forging**: Injects a rich set of "decoy" headers to create a complex, authentic-looking header block.
-  - **MIME Forgery**: Randomizes the underlying MIME structure and encoding of the email itself.
+- **Automated Setup**: Simple installer scripts for both Linux and Windows to set up all dependencies.
+- **Fully Automated DNS Provisioning**: A dedicated script automatically provisions and configures all necessary DNS records (MX, SPF, DKIM, DMARC, etc.) via the Cloudflare API.
+- **Dynamic Content**: Supports random subject lines and sender names to increase email uniqueness.
+- **Flexible Recipient Lists**: Load recipients from a `.csv` file for full personalization or a simple `.txt` file for basic sends.
+- **Pre-Send Validation**: A powerful "Preflight Shield" checks for common deliverability issues before you send, protecting your reputation.
 - **Dynamic Subdomain Rotation**: Automatically rotates the sending subdomain after a configurable number of emails, constantly compartmentalizing reputation and staying ahead of blacklists.
 
-## Visual Infographic: How It Works
+---
 
-This diagram illustrates the "Zero Setup" workflow and the ongoing sending process.
+## Deployment Guide: The "Zero-Click" Workflow
 
-```
-================================================
-|             STEP 1: INTERACTIVE SETUP             |
-================================================
-       +---------------------------------+
-       |      You run `python3 setup.py`     |
-       +---------------------------------+
-                      |
-                      v
-       +---------------------------------+
-       |  Script asks for Cloudflare creds,  |
-       |      domain, and sender info.     |
-       +---------------------------------+
-                      |
-                      v
-       +---------------------------------+
-       |   Script auto-provisions server   |
-       |  (Postfix, OpenDKIM) & DNS records  |
-       | (MX, SPF, DKIM, DMARC) for m1.domain |
-       +---------------------------------+
-                      |
-                      v
-       +---------------------------------+
-       |      YOUR SERVER IS LIVE!       |
-       +---------------------------------+
-
-
-================================================
-|            STEP 2: ADAPTIVE SENDING             |
-================================================
-       +---------------------------------+
-       |   You run the `sender_worker.py`    |
-       +---------------------------------+
-                      |
-                      v
-+-------------------------------------------------------------------------+
-| For each email, the Adaptive Deliverability Engine does the following:  |
-|                                                                         |
-|  1. Spins content & subject.                                            |
-|  2. Cloaks all links.                                                   |
-|  3. Randomizes HTML structure.                                          |
-|  4. Forges Message-ID & all headers.                                    |
-|  5. Forges MIME structure.                                              |
-+-------------------------------------------------------------------------+
-                      |
-                      v
-       +---------------------------------+
-       |      Email is sent via m1.domain      |
-       +---------------------------------+
-                      |
-                      v
-       +---------------------------------+
-       |   After 5,000 emails, worker    |
-       |   auto-provisions m2.domain     |
-       |   and begins sending from there.  |
-       +---------------------------------+
-
-```
-
-## Step-by-Step User Manual
-
-Follow these simple steps to get your unstoppable email sending engine online.
+Follow these simple steps to get your unstoppable email sending engine online on a fresh server (Ubuntu 22.04 is recommended).
 
 ### Prerequisites
 
@@ -97,44 +30,50 @@ Follow these simple steps to get your unstoppable email sending engine online.
 Log into your server and run the following command:
 
 ```bash
-git clone <repository_url>
-cd <repository_directory>
+git clone <your-github-repository-url>
+cd <your-repository-directory>
 ```
 
-### Step 2: Run the Interactive Setup
+### Step 2: Install Dependencies
 
-This is the only command you need to run to get your server live.
+This is the **only** setup command you need to run. It will install all necessary Python libraries.
 
 ```bash
-python3 setup.py
+bash install.sh
 ```
 
-The script will now take over. It will ask you for the following information:
+### Step 3: Configure Your Environment
 
-- **Your Cloudflare Credentials**: You can use a specific API Token (recommended) or your Global API Key and account email. The script will provide a link to the token creation page with the exact permissions required.
-- **Your Root Domain**: The domain you want to send from (e.g., `example.com`).
-- **Your Sender Information**: The name and email address you want to send from.
+Copy the `config.example.env` file to a new file named `config.env`.
 
-The script will then automatically configure your server, set up all necessary DNS records, and run a final validation to confirm everything is working.
+```bash
+cp config.example.env config.env
+```
 
-### Step 3: Prepare Your Recipient List
+Now, edit `config.env` with your own settings. You **must** provide your Cloudflare API credentials and your root domain.
 
-The `sender_worker.py` reads recipients from a simple SQLite database named `data/recipients.db`. You will need to populate this database with the contacts you want to email.
+### Step 4: Provision Your DNS Records
 
-### Step 4: Start Sending!
+This script will automatically connect to your Cloudflare account and create all the necessary DNS records for sending.
 
-Once your recipient list is ready, you can start the sending process by running the worker:
+```bash
+python3 engine/cf_provisioner.py
+```
+
+### Step 5: Prepare Your Recipient & Content Lists
+
+Navigate to the `data` directory. Full instructions are in the `data/README.md` file.
+
+-   For personalized emails, copy `recipients.example.csv` to `recipients.csv` and add your contacts.
+-   For simple lists, copy `recipients.example.txt` to `recipients.txt`.
+-   Copy the `subjects.example.txt` and `senders.example.txt` templates and add your desired content.
+
+### Step 6: Start Sending!
+
+Once your lists are ready, you can start the sending process by running the main engine:
 
 ```bash
 python3 engine/sender_worker.py
 ```
 
 The engine will take over, applying all of its adaptive strategies and ensuring your emails land in the inbox.
-
-## Advanced Configuration
-
-After the initial setup, you can fine-tune the engine's behavior by editing the `config.env` file. Here you can change parameters like the `SUBDOMAIN_ROTATION_THRESHOLD` and other sending settings.
-=======
-# sendpower
-SendPower: A Sovereign Email Delivery Platform SendPower is a high-performance, self-healing email delivery platform designed for massive scale. It provides the power and control of a commercial Email Service Provider (ESP) while running entirely on your own infrastructure, giving you absolute control over your data, reputation, and costs.
->>>>>>> c96a78ee20a4d2b79cb1d2609abac5755d1a67b2
