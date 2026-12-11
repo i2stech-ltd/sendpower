@@ -21,15 +21,7 @@ git clone <your-github-repository-url>
 cd <your-repository-directory>
 ```
 
-### Step 2: Install Dependencies
-
-This is the **only** setup command you need to run. It will install all necessary Python libraries.
-
-```bash
-bash install.sh
-```
-
-### Step 3: Configure Your Environment
+### Step 2: Configure Your Environment
 
 Copy the `config.example.env` file to a new file named `config.env`.
 
@@ -39,12 +31,22 @@ cp config.example.env config.env
 
 Now, edit `config.env` with your own settings. You **must** provide your Cloudflare API credentials and your root domain.
 
-### Step 4: Run the Automated Execution Sequence
+### Step 3: Run the Automated First-Time Setup
 
-This is the master script that you will run for all subsequent operations. It automatically handles key generation, DNS provisioning, and starts the sending engine in the correct order.
+This is the **only** command you need to run to get your system online. It will install dependencies, provision your server, and send a test email to confirm success.
+
+```bash
+bash install.sh
+```
+
+The script will prompt you for a destination email address for the test message. Upon completion, your system is live.
+
+### Step 4: Regular Sending Operations
+
+For all future email campaigns, use the `run.sh` script.
 
 ```bash
 bash run.sh
 ```
 
-The engine will now take over, applying all of its adaptive strategies and ensuring your emails land in the inbox.
+This script starts the main sending engine.
