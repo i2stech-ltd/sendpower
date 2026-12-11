@@ -31,6 +31,9 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 
+# Add project root to the Python path to allow sibling imports
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from common import (
     ROOT,
     bounce_domain,

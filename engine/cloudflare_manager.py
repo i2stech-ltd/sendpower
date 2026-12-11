@@ -60,15 +60,29 @@ class CloudflareManager:
 
     def configure_spf_record(self):
         """Configures the SPF record to authorize the server's public IP."""
+        # This function now supports a pool of IPs defined in the config.env
         print("\n--- Configuring SPF Record ---")
-        public_ip = get_public_ip()
-        if not public_ip:
-            print("[ERROR] Could not determine public IP address. Skipping SPF configuration.")
-            return
+
+        sending_ips_str = os.getenv("SENDING_IPS")
+        if sending_ips_str:
+            # We have a pool of IPs defined
+            all_ips = [ip.strip() for ip in sending_ips_str.split(",")]
+            print(f"Found IP Pool in config.env: {all_ips}")
+        else:
+            # Fallback to the server's single public IP
+            print("No IP Pool found in config.env, falling back to server's public IP.")
+            public_ip = get_public_ip()
+            if not public_ip:
+                print("[ERROR] Could not determine public IP address. Skipping SPF configuration.")
+                return
+            all_ips = [public_ip]
+
+        # Construct the SPF record content
+        spf_parts = [f"ip4:{ip}" for ip in all_ips]
+        record_content = f"v=spf1 {' '.join(spf_parts)} -all"
 
         record_name = self.zone_name
         record_type = "TXT"
-        record_content = f"v=spf1 ip4:{public_ip} -all"
 
         self._upsert_dns_record(name=record_name, type=record_type, content=record_content)
 
