@@ -1,6 +1,5 @@
 # --- Environment & Secrets ---
 # Ignore the main configuration file, which contains secrets.
-config.env
 
 # --- Sensitive Data ---
 # Ignore recipient lists and other variable data.
