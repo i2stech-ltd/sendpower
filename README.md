@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # The Adaptive Deliverability Engine: The Unfair Advantage for Your Inbox
 
 This project is more than a mail server. It is a sophisticated, self-configuring, and fully automated email sending system designed to achieve one goal: **guaranteeing your message hits the inbox.**
@@ -133,3 +134,7 @@ The engine will take over, applying all of its adaptive strategies and ensuring 
 ## Advanced Configuration
 
 After the initial setup, you can fine-tune the engine's behavior by editing the `config.env` file. Here you can change parameters like the `SUBDOMAIN_ROTATION_THRESHOLD` and other sending settings.
+=======
+# sendpower
+SendPower: A Sovereign Email Delivery Platform SendPower is a high-performance, self-healing email delivery platform designed for massive scale. It provides the power and control of a commercial Email Service Provider (ESP) while running entirely on your own infrastructure, giving you absolute control over your data, reputation, and costs.
+>>>>>>> c96a78ee20a4d2b79cb1d2609abac5755d1a67b2
