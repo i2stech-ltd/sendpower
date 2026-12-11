@@ -1,7 +1,12 @@
 # --- Environment & Secrets ---
 # Ignore the main configuration file, which contains secrets.
+config.env
 
-# --- Sensitive Data ---
+# Ignore actual data files to protect privacy.
+# The templates (e.g., recipients.example.csv) are kept in the repository.
+data/recipients.csv
+data/subjects.txt
+data/senders.txt --- Sensitive Data ---
 # Ignore recipient lists and other variable data.
 /data/
 
