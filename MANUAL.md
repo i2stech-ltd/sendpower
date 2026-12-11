@@ -39,36 +39,12 @@ cp config.example.env config.env
 
 Now, edit `config.env` with your own settings. You **must** provide your Cloudflare API credentials and your root domain.
 
-### Step 4: Generate DKIM Keys
+### Step 4: Run the Automated Execution Sequence
 
-This script will generate a new, unique DKIM key pair for signing your emails. This is a critical step for deliverability.
-
-```bash
-python3 engine/dkim_key_gen.py
-```
-
-### Step 5: Provision Your DNS Records
-
-This script will automatically connect to your Cloudflare account and create all the necessary DNS records for sending, including the DKIM record from the key you just generated.
+This is the master script that you will run for all subsequent operations. It automatically handles key generation, DNS provisioning, and starts the sending engine in the correct order.
 
 ```bash
-python3 engine/cf_provisioner.py
+bash run.sh
 ```
 
-### Step 6: Prepare Your Recipient & Content Lists
-
-Navigate to the `data` directory. Full instructions are in the `data/README.md` file.
-
--   For personalized emails, copy `recipients.example.csv` to `recipients.csv` and add your contacts.
--   For simple lists, copy `recipients.example.txt` to `recipients.txt`.
--   Copy the `subjects.example.txt` and `senders.example.txt` templates and add your desired content.
-
-### Step 7: Start Sending!
-
-Once your lists are ready, you can start the sending process by running the main engine:
-
-```bash
-python3 engine/sender_worker.py
-```
-
-The engine will take over, applying all of its adaptive strategies and ensuring your emails land in the inbox.
+The engine will now take over, applying all of its adaptive strategies and ensuring your emails land in the inbox.
