@@ -6,6 +6,7 @@ import subprocess
 import time
 import os
 import logging
+from colorama import init, Fore, Style
 from sender_worker import send_email # Import the new sending function
 
 app = Flask(__name__)
@@ -15,8 +16,37 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 # Get the project root directory (one level up from 'engine')
 ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 
-# --- Logging Setup ---
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+
+# --- Colorama and Logging Setup ---
+init(autoreset=True)
+
+class ColoredFormatter(logging.Formatter):
+    COLORS = {
+        'WARNING': Fore.YELLOW,
+        'INFO': Fore.GREEN,
+        'DEBUG': Fore.BLUE,
+        'CRITICAL': Fore.RED,
+        'ERROR': Fore.RED
+    }
+
+    def format(self, record):
+        levelname = record.levelname
+        message = super().format(record)
+        return f"{self.COLORS.get(levelname, '')}{message}{Style.RESET_ALL}"
+
+# Get the root logger
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+# Create a handler
+handler = logging.StreamHandler()
+
+# Set the colored formatter
+handler.setFormatter(ColoredFormatter('%(asctime)s - %(levelname)s - %(message)s'))
+
+# Add the handler to the logger
+# logger.addHandler(handler) # This is not needed as Flask has its own logger
 
 
 
@@ -97,6 +127,7 @@ def send_campaign():
     return jsonify({"status": f"Sending complete. Success: {success_count}, Failure: {failure_count}"}), 200
 
 if __name__ == '__main__':
-    # For now, we will run this as a simple Flask app.
-    # In the future, this will be a production-grade WSGI server.
+    # Apply the colored formatter to the Flask logger
+    for handler in app.logger.handlers:
+        handler.setFormatter(ColoredFormatter('%(asctime)s - %(levelname)s - %(message)s'))
     app.run(host='0.0.0.0', port=5000, debug=True)
