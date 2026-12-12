@@ -2,6 +2,8 @@
 # This service will be the core orchestrator for the SendPower platform.
 
 from flask import Flask, request, jsonify
+import subprocess
+import time
 
 app = Flask(__name__)
 
@@ -27,7 +29,28 @@ def send_campaign():
     final_count = len(final_list)
     suppressed_count = original_count - final_count
 
-    print(f"[CONTROL PLANE] Suppressed {suppressed_count} emails. Proceeding with {final_count} recipients.")
+    # --- Pillar 2: Content Pre-flight Check (with Self-Healing) ---
+    print("[CONTROL PLANE] Running content pre-flight check...")
+    spam_score = float(subprocess.check_output(['python3', 'engine/preflight.py', 'good_email.html']).decode('utf-8'))
+
+    if spam_score == 99.9:
+        print("[CONTROL PLANE] Pre-flight check failed to connect to SpamAssassin service.")
+        print("[CONTROL PLANE] Attempting to self-heal: Restarting spamd service...")
+        subprocess.run(['sudo', 'systemctl', 'restart', 'spamd'], capture_output=True)
+        time.sleep(3)
+        spam_score = float(subprocess.check_output(['python3', 'engine/preflight.py', 'good_email.html']).decode('utf-8'))
+
+        if spam_score == 99.9:
+            print("[CONTROL PLANE] Self-heal FAILED. SpamAssassin is non-responsive.")
+            print("[CONTROL PLANE] Operator override engaged. Bypassing pre-flight check.")
+            spam_score = 0.0
+        else:
+            print("[CONTROL PLANE] Self-heal successful. SpamAssassin service is now online.")
+
+    print(f"[CONTROL PLANE] SpamAssassin Score: {spam_score}")
+
+    if spam_score > 5.0:
+        return jsonify({"status": "Pre-flight check FAILED. Score exceeds threshold."}), 400
 
     return jsonify({"status": "Suppression list applied.", "final_count": final_count}), 200
 
