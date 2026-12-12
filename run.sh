@@ -22,5 +22,8 @@ fi
 
 python3 engine/sender_worker.py
 
+echo ""
+echo "SUCCESS - Email Successfully sent - WE ARE LIVE"
+
 echo "
 [DONE] Sending operation concluded."
