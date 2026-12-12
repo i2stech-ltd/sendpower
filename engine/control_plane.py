@@ -52,7 +52,18 @@ def send_campaign():
     if spam_score > 5.0:
         return jsonify({"status": "Pre-flight check FAILED. Score exceeds threshold."}), 400
 
-    return jsonify({"status": "Suppression list applied.", "final_count": final_count}), 200
+    # --- Pillar 3 & 4: Handoff to Delivery Plane ---
+    print("[CONTROL PLANE] Handing off to delivery plane...")
+
+    # In a future evolution, this will be a sophisticated rotation engine.
+    sender = "sender@example.com"
+    subject = "Your Subject Here"
+    email_body_file = "good_email.html"
+
+    # The control plane's final job is to invoke the delivery plane.
+    subprocess.Popen(['python3', 'engine/sender_worker.py', sender, subject, email_body_file], stdin=subprocess.PIPE).communicate(input='\n'.join(final_list).encode('utf-8'))
+
+    return jsonify({"status": "Handoff to delivery plane complete."}), 200
 
 if __name__ == '__main__':
     # For now, we will run this as a simple Flask app.
