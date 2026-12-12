@@ -237,6 +237,7 @@ chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
 echo "=== [6/9] Provision Cloudflare DNS (idempotent upsert) ==="
+python3 -m pip install -r /opt/turnkey-mailer/requirements.txt
 python3 /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
 
 echo "=== [7/9] Obtain/refresh TLS certs + configure HTTPS (best effort) ==="
