@@ -8,6 +8,10 @@ set -e # Exit immediately if a command exits with a non-zero status.
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 cd "$SCRIPT_DIR"
 
+# --- Display Brand Header ---
+python3 engine/branding.py
+# --------------------------
+
 echo "Welcome to the SendPower Seamless Setup Wizard!"
 echo "-------------------------------------------------"
 

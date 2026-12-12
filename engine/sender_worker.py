@@ -57,6 +57,7 @@ from common import (
     sending_domain,
     suppress,
 )
+from branding import display_brand
 
 
 import re
@@ -446,6 +447,7 @@ def worker_loop(env: dict, mx_host: str, recipients: list[dict], html_template: 
 
 
 def main():
+    display_brand()
     ap = argparse.ArgumentParser(description="Turnkey mailer sender")
     ap.add_argument("--config", default=str(ROOT / "config.env"))
     ap.add_argument("--template", default=str(ROOT / "templates" / "template.html"))

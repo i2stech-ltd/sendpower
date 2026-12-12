@@ -2,6 +2,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from pathlib import Path
 import os
+from branding import display_brand
 
 def generate_dkim_keys():
     """Generates a new RSA key pair for DKIM and saves them to the dkim_keys directory."""
@@ -58,4 +59,5 @@ def generate_dkim_keys():
     print("            This is a critical security measure to protect your private key.")
 
 if __name__ == "__main__":
+    display_brand()
     generate_dkim_keys()

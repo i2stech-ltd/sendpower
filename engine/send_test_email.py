@@ -12,6 +12,7 @@ if str(engine_dir) not in sys.path:
 
 # Now we can import from sender_worker
 from sender_worker import EmailSender, load_env, ROOT
+from branding import display_brand
 
 
 def send_test_email(recipient_email: str):
