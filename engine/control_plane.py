@@ -61,7 +61,9 @@ def send_campaign():
     recipients_path = os.path.join(ROOT_DIR, expand_var(os.getenv('RECIPIENTS_FILE', 'recipients.txt')))
     suppression_path = os.path.join(ROOT_DIR, expand_var(os.getenv('SUPPRESSION_FILE', 'suppression_list.txt')))
     email_body_path = os.path.join(ROOT_DIR, expand_var(os.getenv('EMAIL_BODY_FILE', 'good_email.html')))
-    sender = expand_var(os.getenv('SENDER_EMAIL', 'sender@example.com'))
+    sender_user = os.getenv('SENDER_USER', 'sender')
+    sender_domain = os.getenv('SENDER_DOMAIN', root_domain)
+    sender = f"{sender_user}@{sender_domain}"
     subject = expand_var(os.getenv('EMAIL_SUBJECT', 'Your Subject Here'))
 
     # Construct absolute paths for all file resources
@@ -118,13 +120,16 @@ def send_campaign():
 
 
     
+    # Determine content type from file extension
+    content_type = 'html' if email_body_path.endswith('.html') else 'plain'
+
     with open(email_body_path, 'r') as f:
         email_body = f.read()
 
     success_count = 0
     failure_count = 0
     for recipient in final_list:
-        if send_email(recipient, sender, subject, email_body):
+        if send_email(recipient, sender, subject, email_body, content_type):
             success_count += 1
         else:
             failure_count += 1

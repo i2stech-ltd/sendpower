@@ -11,4 +11,13 @@ then
 fi
 
 # --- Run the Test Sender ---
-python3 engine/test_sender.py "$@"
+if [ -f "body.html" ]; then
+    BODY_FILE="body.html"
+elif [ -f "body.txt" ]; then
+    BODY_FILE="body.txt"
+else
+    echo "Error: Neither body.html nor body.txt found."
+    exit 1
+fi
+
+python3 engine/control_plane.py --recipients "$TEST_EMAIL_RECIPIENTS" --subject "Test Email" --body "$BODY_FILE" --sender "$SENDER_EMAIL" --name "$SENDER_NAME" $DRY_RUN_FLAG

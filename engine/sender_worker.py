@@ -6,7 +6,7 @@ import logging
 import platform
 from email.mime.text import MIMEText
 
-def send_email(recipient, sender, subject, body, dry_run=False):
+def send_email(recipient, sender, subject, body, content_type='plain', dry_run=False):
     """
     Sends a single email using the local Postfix server on Linux.
     On other OSes, it performs a dry run for testing purposes.
@@ -14,7 +14,7 @@ def send_email(recipient, sender, subject, body, dry_run=False):
     logging.info(f"[SENDER] Attempting to send email to: {recipient}")
     try:
         # Create the email message
-        msg = MIMEText(body, 'html')
+        msg = MIMEText(body, content_type)
         msg['Subject'] = subject
         msg['From'] = sender
         msg['To'] = recipient
