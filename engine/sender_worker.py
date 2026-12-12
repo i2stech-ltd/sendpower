@@ -1,53 +1,39 @@
-# SendPower - Delivery Plane Worker
-# This worker listens to the Redis queue and sends emails via Postfix.
+# SendPower - Delivery Plane (Standalone Refactor)
+# This module now provides a direct, callable function for sending email.
 
-import redis
-import json
 import smtplib
+import logging
+import platform
 from email.mime.text import MIMEText
-import time
-
-# --- Connect to Redis ---
-r = redis.Redis(decode_responses=True)
-print("[DELIVERY PLANE] Worker started. Waiting for jobs...")
 
 def send_email(recipient, sender, subject, body):
-    """Sends an email using the local Postfix MTA."""
-    msg = MIMEText(body)
-    msg['Subject'] = subject
-    msg['From'] = sender
-    msg['To'] = recipient
-
+    """
+    Sends a single email using the local Postfix server on Linux.
+    On other OSes, it performs a dry run for testing purposes.
+    """
+    logging.info(f"[SENDER] Attempting to send email to: {recipient}")
     try:
-        with smtplib.SMTP('localhost') as s:
-            s.send_message(msg)
-        print(f"[DELIVERY PLANE] Sent email to {recipient}")
-    except Exception as e:
-        print(f"[DELIVERY PLANE] FAILED to send to {recipient}: {e}")
+        # Create the email message
+        msg = MIMEText(body, 'html')
+        msg['Subject'] = subject
+        msg['From'] = sender
+        msg['To'] = recipient
 
-# --- Main Worker Loop ---
-while True:
-    try:
-        # Block and wait for a job from the queue
-        # The '0' means it will wait indefinitely
-        source, job_json = r.brpop('send_queue', 0)
-        
-        job = json.loads(job_json)
-        
-        recipient = job.get('recipient')
-        sender = job.get('sender')
-        subject = job.get('subject')
-        body = job.get('body')
-
-        if all([recipient, sender, subject, body]):
-            send_email(recipient, sender, subject, body)
+        # Platform-specific sending logic
+        if platform.system() == "Linux":
+            # On Linux, send the email using smtplib to Postfix
+            with smtplib.SMTP('localhost', 25) as server:
+                server.send_message(msg)
+            logging.info(f"[SENDER] Successfully sent email to: {recipient} (via Postfix)")
         else:
-            print(f"[DELIVERY PLANE] Invalid job received: {job}")
+            # On non-Linux systems (like Windows), simulate the send for testing
+            logging.info(f"[SENDER] DRY RUN: Would send email to {recipient} on a Linux system.")
+            # To simulate a real-world delay
+            import time
+            time.sleep(0.1)
+        return True
 
-    except redis.exceptions.ConnectionError as e:
-        print(f"[DELIVERY PLANE] Redis connection error: {e}. Retrying in 5 seconds...")
-        time.sleep(5)
     except Exception as e:
-        print(f"[DELIVERY PLANE] An unexpected error occurred: {e}")
-        # Add a small delay to prevent rapid-fire error loops
-        time.sleep(1)
+        logging.error(f"[SENDER] FAILED to send email to: {recipient}")
+        logging.error(f"[SENDER] Error: {e}")
+        return False

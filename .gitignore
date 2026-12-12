@@ -1,6 +1,2 @@
-
-# Ignore environment file with secrets
-config.env
-
-# Documentation
-docs/
+__pycache__/
+*.pyc

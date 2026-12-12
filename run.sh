@@ -5,13 +5,13 @@
 set -e # Exit on any error
 
 # --- Activate Environment & Load Config ---
-source .venv/bin/activate
+
 if [ -f "config.env" ]; then
     source config.env
 fi
 
 # --- Display Header ---
-python3 engine/branding.py
+py engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 

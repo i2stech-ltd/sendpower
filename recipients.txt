@@ -1,7 +1,1 @@
-requests
-python-dotenv
-dnspython
-cryptography
-cloudflare
-beautifulsoup4
-lxml
+test@example.com
