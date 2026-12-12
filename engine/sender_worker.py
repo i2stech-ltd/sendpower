@@ -6,7 +6,7 @@ import logging
 import platform
 from email.mime.text import MIMEText
 
-def send_email(recipient, sender, subject, body):
+def send_email(recipient, sender, subject, body, dry_run=False):
     """
     Sends a single email using the local Postfix server on Linux.
     On other OSes, it performs a dry run for testing purposes.
@@ -20,17 +20,17 @@ def send_email(recipient, sender, subject, body):
         msg['To'] = recipient
 
         # Platform-specific sending logic
-        if platform.system() == "Linux":
+        if dry_run or platform.system() != "Linux":
+            # On non-Linux systems (like Windows), or if dry_run is True, simulate the send for testing
+            logging.info(f"[SENDER] DRY RUN: Would send email to {recipient}.")
+            # To simulate a real-world delay
+            import time
+            time.sleep(0.1)
+        else:
             # On Linux, send the email using smtplib to Postfix
             with smtplib.SMTP('localhost', 25) as server:
                 server.send_message(msg)
             logging.info(f"[SENDER] Successfully sent email to: {recipient} (via Postfix)")
-        else:
-            # On non-Linux systems (like Windows), simulate the send for testing
-            logging.info(f"[SENDER] DRY RUN: Would send email to {recipient} on a Linux system.")
-            # To simulate a real-world delay
-            import time
-            time.sleep(0.1)
         return True
 
     except Exception as e:
