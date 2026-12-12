@@ -59,7 +59,7 @@ async def send_email(recipient, subject, body):
     msg.attach(MIMEText(body, 'html'))
 
     try:
-        server = smtplib.SMTP('localhost', 25) # Connect to local Postfix
+        server = smtplib.SMTP('localhost') # Connect to local Postfix
         server.send_message(msg)
         server.quit()
         print(f"[SUCCESS] Email sent to {recipient}")

@@ -30,7 +30,14 @@ read -p "Press [Enter] to continue."
 
 if [ -f /etc/debian_version ]; then
     sudo apt-get update -y
-    sudo apt-get install -y python3 python3-pip python3-venv spamassassin spamc curl
+    sudo apt-get install -y python3 python3-pip python3-venv spamassassin spamc curl postfix
+
+    # Pre-configure Postfix to prevent interactive prompts
+    echo "postfix postfix/main_mailer_type select Internet Site" | sudo debconf-set-selections
+    echo "postfix postfix/mailname string $ROOT_DOMAIN" | sudo debconf-set-selections
+
+    # Re-run configure to apply the settings
+    sudo dpkg-reconfigure -f noninteractive postfix
 else
     echo "[WARNING] This script is optimized for Debian/Ubuntu. If you are on another OS,"
     echo "          please ensure python3, pip, venv, spamassassin, and curl are installed."

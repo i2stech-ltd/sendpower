@@ -88,7 +88,7 @@ try:
 except FileNotFoundError:
     suppression = set()
 
-final_list = recipients - suppression
+final_list = {email for email in (recipients - suppression) if '@' in email}
 for email in final_list:
     print(email)
 ")
