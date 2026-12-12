@@ -181,6 +181,30 @@ do
     esac
 done
 
+# --- PTR Verification ---
+echo ""
+echo "[INFO] Verifying PTR record setup (waiting 15s for DNS propagation)..."
+sleep 15
+
+# Check for PTR record. This check respects the STRICT_PREFLIGHT environment variable.
+if ! host "$public_ip" | grep -q "$root_domain"; then
+    if [ "$STRICT_PREFLIGHT" = "true" ]; then
+        echo "[FATAL] PTR record check failed. Your server IP ($public_ip) does not resolve back to your domain."
+        echo "        This is a critical deliverability issue. Aborting."
+        exit 1
+    else
+        echo "[CRITICAL WARN] PTR record check failed. Your server IP ($public_ip) does not resolve back to your domain."
+        echo "                 Proceeding without a valid PTR record will result in near-certain delivery failure to major providers."
+        read -p "                 Type 'PROCEED' to acknowledge this risk and continue: " confirm
+        if [ "$confirm" != "PROCEED" ]; then
+            echo "Aborting."
+            exit 1
+        fi
+    fi
+else
+    echo "[SUCCESS] PTR record verification passed for $public_ip."
+fi
+
 # --- Finalizing Configuration ---
 echo ""
 echo "[INFO] Saving configuration to config.env..."
