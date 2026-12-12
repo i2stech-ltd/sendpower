@@ -52,12 +52,17 @@ handler.setFormatter(ColoredFormatter('%(asctime)s - %(levelname)s - %(message)s
 
 @app.route('/send', methods=['POST'])
 def send_campaign():
-    # --- Read Configuration from Environment Variables ---
-    recipients_path = os.path.join(ROOT_DIR, os.getenv('RECIPIENTS_FILE', 'recipients.txt'))
-    suppression_path = os.path.join(ROOT_DIR, os.getenv('SUPPRESSION_FILE', 'suppression_list.txt'))
-    email_body_path = os.path.join(ROOT_DIR, os.getenv('EMAIL_BODY_FILE', 'good_email.html'))
-    sender = os.getenv('SENDER_EMAIL', 'sender@example.com')
-    subject = os.getenv('EMAIL_SUBJECT', 'Your Subject Here')
+    # --- Read and Expand Configuration from Environment Variables ---
+    root_domain = os.getenv('ROOT_DOMAIN', 'example.com')
+
+    def expand_var(value):
+        return value.replace('${ROOT_DOMAIN}', root_domain)
+
+    recipients_path = os.path.join(ROOT_DIR, expand_var(os.getenv('RECIPIENTS_FILE', 'recipients.txt')))
+    suppression_path = os.path.join(ROOT_DIR, expand_var(os.getenv('SUPPRESSION_FILE', 'suppression_list.txt')))
+    email_body_path = os.path.join(ROOT_DIR, expand_var(os.getenv('EMAIL_BODY_FILE', 'good_email.html')))
+    sender = expand_var(os.getenv('SENDER_EMAIL', 'sender@example.com'))
+    subject = expand_var(os.getenv('EMAIL_SUBJECT', 'Your Subject Here'))
 
     # Construct absolute paths for all file resources
     preflight_script_path = os.path.join(SCRIPT_DIR, 'preflight.py')
