@@ -52,11 +52,15 @@ handler.setFormatter(ColoredFormatter('%(asctime)s - %(levelname)s - %(message)s
 
 @app.route('/send', methods=['POST'])
 def send_campaign():
+    # --- Read Configuration from Environment Variables ---
+    recipients_path = os.path.join(ROOT_DIR, os.getenv('RECIPIENTS_FILE', 'recipients.txt'))
+    suppression_path = os.path.join(ROOT_DIR, os.getenv('SUPPRESSION_FILE', 'suppression_list.txt'))
+    email_body_path = os.path.join(ROOT_DIR, os.getenv('EMAIL_BODY_FILE', 'good_email.html'))
+    sender = os.getenv('SENDER_EMAIL', 'sender@example.com')
+    subject = os.getenv('EMAIL_SUBJECT', 'Your Subject Here')
+
     # Construct absolute paths for all file resources
-    recipients_path = os.path.join(ROOT_DIR, 'recipients.txt')
-    suppression_path = os.path.join(ROOT_DIR, 'suppression_list.txt')
     preflight_script_path = os.path.join(SCRIPT_DIR, 'preflight.py')
-    email_body_path = os.path.join(ROOT_DIR, 'good_email.html')
 
     # --- Pillar 1: Suppression List Filter ---
     logging.info("[CONTROL PLANE] Applying suppression list filter...")
@@ -107,9 +111,7 @@ def send_campaign():
     # --- Pillar 3: Direct-to-Send Execution ---
     logging.info("[STANDALONE] Beginning direct-to-send execution...")
 
-    # In a future evolution, this will be a sophisticated rotation engine.
-    sender = "sender@example.com"
-    subject = "Your Subject Here"
+
     
     with open(email_body_path, 'r') as f:
         email_body = f.read()
