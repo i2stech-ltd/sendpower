@@ -320,12 +320,15 @@ def maybe_set_ptr(env: dict, ip: str, ptr: str) -> None:
     provider = (env.get("PTR_PROVIDER") or "").strip().lower()
     token = (env.get("PTR_API_TOKEN") or "").strip()
     rec_id = (env.get("PTR_RECORD_ID") or "").strip()
-    if not provider:
-        print("[INFO] PTR_PROVIDER not set; skipping automatic PTR. Set PTR manually in VPS panel.")
+
+    if not provider or not token or not rec_id:
+        print("\n[ACTION REQUIRED] Automatic PTR setup was skipped or failed.")
+        print(f"You MUST manually set the Reverse DNS (PTR) for your IP ({ip}) to point to your mail host ({ptr}).")
+        print("This is done in your VPS provider's control panel (Hetzner, Vultr, etc.).")
+        print("Failure to do this will severely impact your email deliverability.")
         return
-    if not token or not rec_id:
-        print("[WARN] PTR_PROVIDER set but PTR_API_TOKEN/PTR_RECORD_ID missing; skipping PTR API call.")
-        return
+
+    print(f"\n[PTR] Attempting to automatically set PTR record via {provider.capitalize()} API...")
     try:
         if provider == "hetzner":
             set_ptr_hetzner(token, rec_id, ip, ptr)
@@ -337,8 +340,10 @@ def maybe_set_ptr(env: dict, ip: str, ptr: str) -> None:
             set_ptr_linode(token, rec_id, ip, ptr)
         else:
             print(f"[WARN] Unsupported PTR_PROVIDER '{provider}'. Supported: hetzner,vultr,digitalocean,linode")
+            # This case should ideally not be hit due to the install.sh wizard
+
     except Exception as e:
-        print(f"[WARN] PTR API call failed: {e}")
+        print(f"[ERROR] Automatic PTR setup failed: {e}")
         print(f"[ACTION REQUIRED] Manually set PTR for {ip} -> {ptr}")
 
 
