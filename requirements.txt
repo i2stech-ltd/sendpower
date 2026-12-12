@@ -3,3 +3,4 @@ aiosmtplib
 requests
 python-dotenv
 Flask
+redis

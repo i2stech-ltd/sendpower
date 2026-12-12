@@ -15,18 +15,23 @@ python3 engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 
-# --- Start Control Plane in Background ---
-echo "[1/2] Launching SendPower Control Plane..."
+# --- Start Control Plane & Worker in Background ---
+echo "[1/3] Launching SendPower Control Plane..."
 python3 engine/control_plane.py &
 CONTROL_PLANE_PID=$!
 
-# Give the server a moment to start
+echo "[2/3] Launching SendPower Delivery Worker..."
+python3 engine/sender_worker.py &
+SENDER_WORKER_PID=$!
+
+# Give the services a moment to start
 sleep 3
 
 # --- Trigger Campaign via API ---
-echo "[2/2] Triggering campaign via API..."
+echo "[3/3] Triggering campaign via API..."
 curl -X POST http://localhost:5000/send
 
 # --- Shutdown ---
+kill $SENDER_WORKER_PID
 kill $CONTROL_PLANE_PID
 echo "[DONE] Sending operation concluded."

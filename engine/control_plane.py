@@ -1,11 +1,16 @@
 # SendPower - Control Plane
-# This service will be the core orchestrator for the SendPower platform.
+# This service is the core orchestrator for the SendPower platform.
 
 from flask import Flask, request, jsonify
 import subprocess
 import time
+import redis
+import json
 
 app = Flask(__name__)
+
+# Connect to Redis
+r = redis.Redis(decode_responses=True)
 
 @app.route('/send', methods=['POST'])
 def send_campaign():
@@ -28,6 +33,8 @@ def send_campaign():
     original_count = len(recipients)
     final_count = len(final_list)
     suppressed_count = original_count - final_count
+    
+    print(f"[CONTROL PLANE] Suppressed {suppressed_count} emails. Proceeding with {final_count} recipients.")
 
     # --- Pillar 2: Content Pre-flight Check (with Self-Healing) ---
     print("[CONTROL PLANE] Running content pre-flight check...")
@@ -52,18 +59,29 @@ def send_campaign():
     if spam_score > 5.0:
         return jsonify({"status": "Pre-flight check FAILED. Score exceeds threshold."}), 400
 
-    # --- Pillar 3 & 4: Handoff to Delivery Plane ---
-    print("[CONTROL PLANE] Handing off to delivery plane...")
+    # --- Pillar 3: Enqueue Jobs for Delivery Plane ---
+    print("[CONTROL PLANE] Enqueueing jobs for delivery plane...")
 
     # In a future evolution, this will be a sophisticated rotation engine.
     sender = "sender@example.com"
     subject = "Your Subject Here"
     email_body_file = "good_email.html"
 
-    # The control plane's final job is to invoke the delivery plane.
-    subprocess.Popen(['python3', 'engine/sender_worker.py', sender, subject, email_body_file], stdin=subprocess.PIPE).communicate(input='\n'.join(final_list).encode('utf-8'))
+    with open(email_body_file, 'r') as f:
+        email_body = f.read()
 
-    return jsonify({"status": "Handoff to delivery plane complete."}), 200
+    for recipient in final_list:
+        job = {
+            "recipient": recipient,
+            "sender": sender,
+            "subject": subject,
+            "body": email_body
+        }
+        r.lpush('send_queue', json.dumps(job))
+
+    print(f"[CONTROL PLANE] Enqueued {len(final_list)} jobs.")
+
+    return jsonify({"status": "Jobs enqueued for delivery."}), 202
 
 if __name__ == '__main__':
     # For now, we will run this as a simple Flask app.
