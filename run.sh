@@ -11,7 +11,7 @@ if [ -f "config.env" ]; then
 fi
 
 # --- Display Header ---
-py engine/branding.py
+python3 engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 

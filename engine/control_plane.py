@@ -82,7 +82,7 @@ def send_campaign():
 
     # --- Pillar 2: Content Pre-flight Check (with Self-Healing) ---
     logging.info("[CONTROL PLANE] Running content pre-flight check...")
-    spam_score = float(subprocess.check_output(['py', preflight_script_path, email_body_path]).decode('utf-8'))
+    spam_score = float(subprocess.check_output(['python3', preflight_script_path, email_body_path]).decode('utf-8'))
 
     if spam_score == 99.9:
         logging.warning("[CONTROL PLANE] Pre-flight check failed to connect to SpamAssassin service.")
@@ -90,7 +90,7 @@ def send_campaign():
         # Note: This sudo command will not work on Windows. This is a known limitation for now.
         subprocess.run(['sudo', 'systemctl', 'restart', 'spamd'], capture_output=True)
         time.sleep(3)
-        spam_score = float(subprocess.check_output(['py', preflight_script_path, email_body_path]).decode('utf-8'))
+        spam_score = float(subprocess.check_output(['python3', preflight_script_path, email_body_path]).decode('utf-8'))
 
         if spam_score == 99.9:
             logging.error("[CONTROL PLANE] Self-heal FAILED. SpamAssassin is non-responsive.")
