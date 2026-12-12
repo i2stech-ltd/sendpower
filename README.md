@@ -1,4 +1,19 @@
-# SendPower: The Autonomous Deliverability Platform
+<div align="center">
+
+<pre>
+███████╗███████╗███╗   ██╗██████╗ ██████╗  ██████╗ ██╗    ██╗███████╗██████╗
+██╔════╝██╔════╝████╗  ██║██╔══██╗██╔══██╗██╔═══██╗██║    ██║██╔════╝██╔══██╗
+███████╗█████╗  ██╔██╗ ██║██║  ██║██████╔╝██║   ██║██║ █╗ ██║█████╗  ██████╔╝
+╚════██║██╔══╝  ██║╚██╗██║██║  ██║██╔══██╗██║   ██║██║███╗██║██╔══╝  ██╔══██╗
+███████║███████╗██║ ╚████║██████╔╝██║  ██║╚██████╔╝╚███╔███╔╝███████╗██║  ██║
+╚══════╝╚══════╝╚═╝  ╚═══╝╚═════╝ ╚═╝  ╚═╝ ╚═════╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝
+</pre>
+
+### The Autonomous Deliverability Platform
+
+**A project by [@i2sltd.tech](https://i2sltd.tech) & [Mriridescent.africa](https://mriridescent.africa)**
+
+</div>
 
 **This is not an email sender. This is a self-hosting platform for achieving inbox supremacy. It is designed from the ground up to outsmart, manipulate, and dominate the filtering systems of major providers.**
 
