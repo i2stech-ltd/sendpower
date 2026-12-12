@@ -64,6 +64,7 @@ def send_campaign():
     sender_user = os.getenv('SENDER_USER', 'sender')
     sender_domain = os.getenv('SENDER_DOMAIN', root_domain)
     sender = f"{sender_user}@{sender_domain}"
+     reply_to = expand_var(os.getenv('REPLY_TO_EMAIL', sender))
     subject = expand_var(os.getenv('EMAIL_SUBJECT', 'Your Subject Here'))
 
     # Construct absolute paths for all file resources
@@ -129,7 +130,7 @@ def send_campaign():
     success_count = 0
     failure_count = 0
     for recipient in final_list:
-        if send_email(recipient, sender, subject, email_body, content_type):
+        if send_email(recipient, sender, subject, email_body, reply_to, content_type):
             success_count += 1
         else:
             failure_count += 1

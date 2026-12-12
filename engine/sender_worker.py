@@ -6,7 +6,7 @@ import logging
 import platform
 from email.mime.text import MIMEText
 
-def send_email(recipient, sender, subject, body, content_type='plain', dry_run=False):
+def send_email(recipient, sender, subject, body, reply_to, content_type='plain', dry_run=False):
     """
     Sends a single email using the local Postfix server on Linux.
     On other OSes, it performs a dry run for testing purposes.
@@ -18,6 +18,7 @@ def send_email(recipient, sender, subject, body, content_type='plain', dry_run=F
         msg['Subject'] = subject
         msg['From'] = sender
         msg['To'] = recipient
+        msg['Reply-To'] = reply_to
 
         # Platform-specific sending logic
         if dry_run or platform.system() != "Linux":
