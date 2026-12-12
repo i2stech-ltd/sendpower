@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import (
     ROOT,
     bounce_domain,
+    build_message,
     db_connect,
     ensure_dirs,
     env_bool,
@@ -62,6 +63,9 @@ from branding import display_brand
 
 import re
 import dns.resolver
+
+
+
 
 def is_valid_email_syntax(email: str) -> bool:
     """Basic email syntax check using a regular expression."""
@@ -248,67 +252,7 @@ def preflight_or_warn(env: dict, strict: bool = False) -> bool:
     return True
 
 
-def build_message(env: dict, recipient: dict, html_template: str, conn) -> tuple[EmailMessage, str, str]:
-    sd = sending_domain(env)
-    mh = mail_host(env)
-    bd = bounce_domain(env)
-    to_email = recipient["email"].strip()
-    token = make_unsub_token(conn, to_email)
-    unsub_url = f"https://{mh}/unsub?token={token}"
-    unsub_mailto = f"mailto:unsub@{sd}?subject=unsubscribe"
 
-    vars_map = {
-        "first_name": recipient.get("first_name", "").strip() or "there",
-        "company": recipient.get("company", "").strip() or "your team",
-        "email": to_email,
-        "sender_name": env.get("SENDER_NAME", "").strip() or env.get("SENDER_USER", "hello"),
-        "unsubscribe_url": unsub_url,
-        "unsubscribe_mailto": unsub_mailto,
-        "sending_domain": sd,
-    }
-
-    subject = render_template(env.get("SUBJECT_LINE", "Hello {{first_name}}"), vars_map)
-    html_body = render_template(html_template, vars_map)
-
-    obfuscation_engine = None
-    # Adaptive Deliverability Engine integration
-    if env_bool(env, "ENABLE_OBFUSCATION", False):
-        from engine.obfuscation_engine import ObfuscationEngine
-        obfuscation_engine = ObfuscationEngine()
-        subject = obfuscation_engine.spin(subject)
-        html_body = obfuscation_engine.cloak_links(html_body, sd)
-        html_body = obfuscation_engine.randomize_html(html_body)
-
-    text_body = html_to_text(html_body)
-
-    msg = EmailMessage()
-    msg["From"] = formataddr((env.get("SENDER_NAME", "").strip() or from_address(env), from_address(env)))
-    msg["To"] = to_email
-    msg["Reply-To"] = reply_to_address(env)
-    msg["Subject"] = subject
-    msg["Date"] = formatdate(localtime=False)
-
-    if obfuscation_engine:
-        msg["Message-ID"] = obfuscation_engine.forge_message_id(sd)
-        for h, v in obfuscation_engine.forge_headers(subject).items():
-            msg[h] = v
-    else:
-        msg["Message-ID"] = make_msgid(domain=sd)
-    msg["List-Unsubscribe"] = f"<{unsub_mailto}>, <{unsub_url}>"
-    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-    list_id = (env.get("LIST_ID") or sd).strip()
-    msg["List-Id"] = list_id
-    msg["Auto-Submitted"] = "no"
-    msg["X-Auto-Response-Suppress"] = "OOF, AutoReply"
-    msg["X-Mailer"] = "turnkey-mailer/1.0"
-    msg["Precedence"] = "bulk"
-    msg["MIME-Version"] = "1.0"
-    msg.set_content(text_body, subtype="plain", charset="utf-8")
-    msg.add_alternative(html_body, subtype="html", charset="utf-8")
-
-    # VERP return-path: bounce+<token>@bounces.domain
-    return_path = f"bounce+{token}@{bd}"
-    return msg, return_path, msg["Message-ID"]
 
 
 def send_one(env: dict, recipient: dict, html_template: str, conn, smtp_host: str, smtp_port: int, timeout: int, dry_run: bool, log_path: Path, validation_cache: dict, source_ip: str) -> tuple[bool, str]:
@@ -477,7 +421,8 @@ def main():
         sys.exit(2)
 
     max_per_hour = env_int(env, "MAX_PER_HOUR", 120)
-    max_conc = max(1, env_int(env, "MAX_CONCURRENCY_PER_MX", 2))
+    max_conc_per_mx = max(1, env_int(env, "MAX_CONCURRENCY_PER_MX", 2))
+    max_workers = env_int(env, "MAX_WORKERS", 32)
     strict_preflight = env_bool(env, "STRICT_PREFLIGHT", False)
     if args.strict_preflight:
         strict_preflight = True
@@ -497,7 +442,7 @@ def main():
         print("[ERROR] No sending IPs configured or discoverable. Please set SENDING_IPS in your config.env")
         sys.exit(1)
 
-    print(f"Recipients: {len(recipients)} | IP Pool: {len(ip_pool)} | dry_run={dry_run} | max_per_hour={max_per_hour} | max_concurrency_per_mx={max_conc} | strict_preflight={strict_preflight}")
+    print(f"Recipients: {len(recipients)} | IP Pool: {len(ip_pool)} | dry_run={dry_run} | max_per_hour={max_per_hour} | max_conc_per_mx={max_conc_per_mx} | max_workers={max_workers} | strict_preflight={strict_preflight}")
 
     # Preflight gate
     pre_ok = preflight_or_warn(env, strict=strict_preflight)
@@ -513,13 +458,17 @@ def main():
 
     rate_state = {"lock": __import__('threading').Lock(), "window_start": time.time(), "sent_in_window": 0, "max_per_hour": max_per_hour}
 
-    # process groups; per group use up to max_conc workers by chunking
+    # Dynamically adjust max_workers based on the number of MX groups and the per-MX concurrency limit.
+    # This prevents creating more threads than necessary.
+    effective_max_workers = max(1, min(max_workers, len(groups) * max_conc_per_mx))
+
+    # process groups; per group use up to max_conc_per_mx workers by chunking
     futures = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(32, len(groups) * max_conc))) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=effective_max_workers) as ex:
         for mx_host, recipient_group in groups.items():
-            # chunk recipient_group into sub-groups of size max_conc
-            for i in range(0, len(recipient_group), max_conc):
-                chunk = recipient_group[i:i + max_conc]
+            # chunk recipient_group into sub-groups of size max_conc_per_mx
+            for i in range(0, len(recipient_group), max_conc_per_mx):
+                chunk = recipient_group[i:i + max_conc_per_mx]
                 fut = ex.submit(worker_loop, env, mx_host, chunk, html_template, args, log_path, rate_state, ip_pool)
                 futures.append(fut)
         total = 0

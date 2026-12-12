@@ -432,9 +432,9 @@ def main():
     dkim_val = read_dkim_value(sd)
     upsert_record(zone_id, token, "TXT", f"default._domainkey.{sd}", dkim_val)
 
-    dmarc_policy = env.get("DMARC_POLICY", "none").strip().lower()
+    dmarc_policy = env.get("DMARC_POLICY", "quarantine").strip().lower()
     if dmarc_policy not in {"none", "quarantine", "reject"}:
-        dmarc_policy = "none"
+        dmarc_policy = "quarantine"
     rua = env.get("DMARC_RUA_EMAIL", f"dmarc@{sd}").strip()
     dmarc_val = f"v=DMARC1; p={dmarc_policy}; rua=mailto:{rua}; adkim=s; aspf=s; pct=100; fo=1"
     upsert_record(zone_id, token, "TXT", f"_dmarc.{sd}", dmarc_val)
