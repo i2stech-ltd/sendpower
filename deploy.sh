@@ -377,27 +377,41 @@ echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
 
 # Prepare display variables to avoid complex quoting in printf
-DKIM_DISPLAY="'v=DKIM1; k=rsa; p=...'"
-MTA_STS_DISPLAY="'v=STSv1; id=$(date +%s)'"
+A_VAL="${SERVER_IP}"
+MX_VAL="10 ${MAIL_HOST}"
+SPF_VAL="${SPF_RECORD}"
+DKIM_VAL="v=DKIM1; k=rsa; p=..."
+DMARC_VAL="${DMARC_RECORD}"
+MTA_STS_ID_VAL="v=STSv1; id=$(date +%s)"
+MTA_STS_CNAME_VAL="${MAIL_HOST}"
+TLS_RPT_VAL="${TLS_RPT_RECORD}"
+BIMI_VAL="${BIMI_RECORD}"
+
+# Use printf -v to format to a variable, then echo, for maximum safety
+TABLE_HEADER_FMT="| %-16s | %-30s | %-52s |\n"
+TABLE_ROW_FMT="| %-16s | %-30s | %-52s |\n"
 
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
-printf "| %-16s | %-30s | %-52s |\n" "Type" "Host" "Value"
+printf "$TABLE_HEADER_FMT" "Type" "Host" "Value"
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
-printf "| %-16s | %-30s | %-52s |\n" "A" "${MAIL_HOST}" "${SERVER_IP}"
-printf "| %-16s | %-30s | %-52s |\n" "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
-printf "| %-16s | %-30s | %-52s |\n" "TXT (SPF)" "${SEND_DOMAIN}" "'${SPF_RECORD}'"
-printf "| %-16s | %-30s | %-52s |\n" "TXT (DKIM)" "dkim._domainkey.${SEND_DOMAIN}" "${DKIM_DISPLAY}"
-printf "| %-16s | %-30s | %-52s |\n" "TXT (DMARC)" "_dmarc.${SEND_DOMAIN}" "'${DMARC_RECORD}'"
+
+printf "$TABLE_ROW_FMT" "A" "${MAIL_HOST}" "${A_VAL}"
+printf "$TABLE_ROW_FMT" "MX" "${SEND_DOMAIN}" "${MX_VAL}"
+printf "$TABLE_ROW_FMT" "TXT/SPF" "${SEND_DOMAIN}" "${SPF_VAL}"
+printf "$TABLE_ROW_FMT" "TXT/DKIM" "dkim._domainkey.${SEND_DOMAIN}" "${DKIM_VAL}"
+printf "$TABLE_ROW_FMT" "TXT/DMARC" "_dmarc.${SEND_DOMAIN}" "${DMARC_VAL}"
+
 if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-printf "| %-16s | %-30s | %-52s |\n" "TXT (MTA-STS)" "_mta-sts.${SEND_DOMAIN}" "${MTA_STS_DISPLAY}"
-printf "| %-16s | %-30s | %-52s |\n" "CNAME (MTA-STS)" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
+  printf "$TABLE_ROW_FMT" "TXT/MTA-STS" "_mta-sts.${SEND_DOMAIN}" "${MTA_STS_ID_VAL}"
+  printf "$TABLE_ROW_FMT" "CNAME/MTA-STS" "mta-sts.${SEND_DOMAIN}" "${MTA_STS_CNAME_VAL}"
 fi
 if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
-printf "| %-16s | %-30s | %-52s |\n" "TXT (TLS-RPT)" "_smtp._tls.${SEND_DOMAIN}" "'${TLS_RPT_RECORD}'"
+  printf "$TABLE_ROW_FMT" "TXT/TLS-RPT" "_smtp._tls.${SEND_DOMAIN}" "${TLS_RPT_VAL}"
 fi
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
-printf "| %-16s | %-30s | %-52s |\n" "TXT (BIMI)" "default._bimi.${SEND_DOMAIN}" "'${BIMI_RECORD}'"
+  printf "$TABLE_ROW_FMT" "TXT/BIMI" "default._bimi.${SEND_DOMAIN}" "${BIMI_VAL}"
 fi
+
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
 
 
