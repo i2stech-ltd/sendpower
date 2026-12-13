@@ -375,17 +375,22 @@ echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner
 
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
+
+# Prepare display variables to avoid complex quoting in printf
+DKIM_DISPLAY="'v=DKIM1; k=rsa; p=...'"
+MTA_STS_DISPLAY="'v=STSv1; id=$(date +%s)'"
+
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
 printf "| %-16s | %-30s | %-52s |\n" "Type" "Host" "Value"
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
-printf "| %-16s | %-30s | %-52s |\n" "A" "${MAIL_HOST}" "'${SERVER_IP}'"
-printf "| %-16s | %-30s | %-52s |\n" "MX" "${SEND_DOMAIN}" "'10 ${MAIL_HOST}'"
+printf "| %-16s | %-30s | %-52s |\n" "A" "${MAIL_HOST}" "${SERVER_IP}"
+printf "| %-16s | %-30s | %-52s |\n" "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
 printf "| %-16s | %-30s | %-52s |\n" "TXT (SPF)" "${SEND_DOMAIN}" "'${SPF_RECORD}'"
-printf "| %-16s | %-30s | %-52s |\n" "TXT (DKIM)" "dkim._domainkey.${SEND_DOMAIN}" "'v=DKIM1; k=rsa; p=...'"
+printf "| %-16s | %-30s | %-52s |\n" "TXT (DKIM)" "dkim._domainkey.${SEND_DOMAIN}" "${DKIM_DISPLAY}"
 printf "| %-16s | %-30s | %-52s |\n" "TXT (DMARC)" "_dmarc.${SEND_DOMAIN}" "'${DMARC_RECORD}'"
 if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-printf "| %-16s | %-30s | %-52s |\n" "TXT (MTA-STS)" "_mta-sts.${SEND_DOMAIN}" "'v=STSv1; id=$(date +%s)'"
-printf "| %-16s | %-30s | %-52s |\n" "CNAME (MTA-STS)" "mta-sts.${SEND_DOMAIN}" "'${MAIL_HOST}'"
+printf "| %-16s | %-30s | %-52s |\n" "TXT (MTA-STS)" "_mta-sts.${SEND_DOMAIN}" "${MTA_STS_DISPLAY}"
+printf "| %-16s | %-30s | %-52s |\n" "CNAME (MTA-STS)" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
 fi
 if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
 printf "| %-16s | %-30s | %-52s |\n" "TXT (TLS-RPT)" "_smtp._tls.${SEND_DOMAIN}" "'${TLS_RPT_RECORD}'"
