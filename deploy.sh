@@ -434,7 +434,7 @@ check_record() {
   echo -n "- Verifying ${type} record for ${host}... "
   # Use dig and +short to get a clean answer. Query Google's DNS to avoid local cache issues.
   if ! command -v dig &> /dev/null; then
-    echo -e "${C_YELLOW}SKIPPED (dig not found)${C_RESET}"
+    echo -e "${C_YELLOW}SKIPPED - dig not found${C_RESET}"
     return
   fi
   local result=$(dig +short @8.8.8.8 "$host" "$query_type")
