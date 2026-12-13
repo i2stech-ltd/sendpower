@@ -116,6 +116,13 @@ ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
 TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
 BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
 
+# --- Define DNS Records ---
+SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
+DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
+if [[ -n "${BIMI_LOGO_URL}" ]]; then
+  BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
+fi
+
 if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
   echo "[ERROR] Set ROOT_DOMAIN in config.env"
   exit 1
@@ -351,13 +358,6 @@ chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engin
 
 echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
-
-# --- Define DNS Records ---
-SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
-DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
-if [[ -n "${BIMI_LOGO_URL}" ]]; then
-  BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
-fi
 
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
