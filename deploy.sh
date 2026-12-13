@@ -376,15 +376,70 @@ fi
 
 # Certbot (HTTP-01). MTA-STS cert is best-effort; it needs DNS propagation.
 if command -v certbot >/dev/null 2>&1; then
-  if certbot certonly --nginx -d "${MAIL_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
-    postconf -e "smtpd_tls_cert_file = /etc/letsencrypt/live/${MAIL_HOST}/fullchain.pem"
-    postconf -e "smtpd_tls_key_file = /etc/letsencrypt/live/${MAIL_HOST}/privkey.pem"
+  echo -e "${C_CYAN}${E_INFO} Checking DNS propagation for ${MAIL_HOST}...${C_RESET}"
+  MAX_RETRIES=10
+  RETRY_COUNT=0
+  SUCCESS=false
+  while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+    # Check for A record specifically
+    if host -t A "${MAIL_HOST}" 1.1.1.1 | grep "has address" >/dev/null; then
+      echo -e "${C_GREEN}${E_CHECK} DNS A record found for ${MAIL_HOST}!${C_RESET}"
+      SUCCESS=true
+      break
+    fi
+    RETRY_COUNT=$((RETRY_COUNT + 1))
+    echo -e "${C_YELLOW}${E_WARN} DNS not propagated yet. Retrying in 30 seconds... (${RETRY_COUNT}/${MAX_RETRIES})${C_RESET}"
+    sleep 30
+  done
+
+  if [ "$SUCCESS" = true ]; then
+    echo -e "${C_CYAN}Attempting to obtain certificate for ${MAIL_HOST}...${C_RESET}"
+    if certbot certonly --standalone -d "${MAIL_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
+      echo -e "${C_GREEN}${E_CHECK} Successfully obtained certificate for ${MAIL_HOST}!${C_RESET}"
+      postconf -e "smtpd_tls_cert_file = /etc/letsencrypt/live/${MAIL_HOST}/fullchain.pem"
+      postconf -e "smtpd_tls_key_file = /etc/letsencrypt/live/${MAIL_HOST}/privkey.pem"
+    else
+      echo -e "${C_RED}${E_ERROR} Certbot for ${MAIL_HOST} failed critically. Deployment cannot continue.${C_RESET}"
+      exit 1
+    fi
   else
-    echo "[WARN] Certbot for ${MAIL_HOST} failed. Check DNS A/port 80. Continuing."
+    echo -e "${C_RED}${E_ERROR} DNS A record for ${MAIL_HOST} did not propagate. Deployment cannot continue.${C_RESET}"
+    echo -e "${C_YELLOW}Please check your DNS settings for ${MAIL_HOST} and ensure it points to ${SERVER_IP}.${C_RESET}"
+    exit 1
   fi
+
+  # Now handle MTA-STS, Nginx should be running or will be started soon
   if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-    certbot certonly --nginx -d "${MTA_STS_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring || \
-      echo "[WARN] Certbot for ${MTA_STS_HOST} failed (DNS may not have propagated yet). Re-run after propagation."
+    echo -e "${C_CYAN}${E_INFO} Checking DNS propagation for ${MTA_STS_HOST}...${C_RESET}"
+    MAX_RETRIES=10
+    RETRY_COUNT=0
+    SUCCESS=false
+    while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+      if host "${MTA_STS_HOST}" 1.1.1.1 >/dev/null; then
+        echo -e "${C_GREEN}${E_CHECK} DNS record found for ${MTA_STS_HOST}!${C_RESET}"
+        SUCCESS=true
+        break
+      fi
+      RETRY_COUNT=$((RETRY_COUNT + 1))
+      echo -e "${C_YELLOW}${E_WARN} DNS not propagated yet. Retrying in 30 seconds... (${RETRY_COUNT}/${MAX_RETRIES})${C_RESET}"
+      sleep 30
+    done
+
+    if [ "$SUCCESS" = true ]; then
+      echo -e "${C_CYAN}Attempting to obtain certificate for ${MTA_STS_HOST}...${C_RESET}"
+      # We need to start Nginx for the HTTP-01 challenge with --nginx plugin
+      systemctl start nginx
+      if ! certbot certonly --nginx -d "${MTA_STS_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
+        echo -e "${C_YELLOW}${E_WARN} Certbot for ${MTA_STS_HOST} failed despite DNS record being present. Check logs.${C_RESET}"
+      else
+        echo -e "${C_GREEN}${E_CHECK} Successfully obtained certificate for ${MTA_STS_HOST}!${C_RESET}"
+      fi
+      # Stop Nginx again to allow the script's main flow to control it
+      systemctl stop nginx
+    else
+      echo -e "${C_RED}${E_ERROR} DNS record for ${MTA_STS_HOST} did not propagate after several attempts. Skipping certificate step.${C_RESET}"
+      echo -e "${C_YELLOW}You can try re-running the script later or run 'certbot certonly --nginx -d ${MTA_STS_HOST}' manually.${C_RESET}"
+    fi
   fi
 fi
 
