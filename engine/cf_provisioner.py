@@ -35,14 +35,16 @@ def get_env(config_path, name, default=None):
     return os.getenv(name, default)
 
 def get_dkim_key_content(dkim_path):
-    """Extracts the p= value from the DKIM key file."""
+    """Extracts the DKIM key from the TXT record file."""
     with open(dkim_path, 'r') as f:
         content = f.read()
-        # Use regex to find the content within the parentheses
-        match = re.search(r"\( *"([^"]+)" *\)", content, re.MULTILINE | re.DOTALL)
+        # Find the content within the parentheses.
+        match = re.search(r"\((.*)\)", content, re.DOTALL)
         if match:
-            # Remove newlines, quotes, and spaces
-            return ''.join(match.group(2).replace('\n', '').replace('"', '').replace(' ', ''))
+            # The content is in group 1.
+            # Remove newlines, quotes, and spaces from the captured content to assemble the final key.
+            key_parts = match.group(1)
+            return key_parts.replace('"', '').replace('\n', '').replace(' ', '')
     raise ValueError(f"Could not parse DKIM key from {dkim_path}")
 
 def get_server_ip():
