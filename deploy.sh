@@ -315,6 +315,7 @@ echo "=== [6/9] Provision Cloudflare DNS (idempotent upsert) ==="
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
 
 echo "=== [7/9] Obtain/refresh TLS certs + configure HTTPS (best effort) ==="
+systemctl stop nginx || true
 MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
 MTA_STS_MODE="${MTA_STS_MODE:-testing}"
@@ -349,7 +350,10 @@ server {
 EOF
 ln -sf /etc/nginx/sites-available/turnkey-mailer /etc/nginx/sites-enabled/turnkey-mailer
 rm -f /etc/nginx/sites-enabled/default || true
-nginx -t && systemctl enable nginx && systemctl restart nginx || echo "[WARN] nginx config test/restart failed"
+# Test the nginx configuration. Certbot will handle the restart.
+if ! nginx -t; then
+    echo "[WARN] Nginx config test failed. Certbot may fail."
+fi
 
 # Certbot (HTTP-01). MTA-STS cert is best-effort; it needs DNS propagation.
 if command -v certbot >/dev/null 2>&1; then
