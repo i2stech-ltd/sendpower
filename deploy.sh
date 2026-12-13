@@ -70,7 +70,15 @@ MAX_CONCURRENCY_PER_MX=$(echo "${MAX_CONCURRENCY_PER_MX:-}" | sed 's/#.*$//' | x
 BOUNCE_LISTEN_PORT=$(echo "${BOUNCE_LISTEN_PORT:-}" | sed 's/#.*$//' | xargs)
 UNSUB_HTTP_PORT=$(echo "${UNSUB_HTTP_PORT:-}" | sed 's/#.*$//' | xargs)
 ENABLE_MTA_STS=$(echo "${ENABLE_MTA_STS:-}" | sed 's/#.*$//' | xargs)
-MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)"
+MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)
+
+# Apply defaults after sanitizing
+DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
+MAX_CONCURRENCY_PER_MX="${MAX_CONCURRENCY_PER_MX:-2}"
+BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
+UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
+ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
+MTA_STS_MODE="${MTA_STS_MODE:-testing}"
 
 if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
   echo "[ERROR] Set ROOT_DOMAIN in config.env"
@@ -140,11 +148,21 @@ echo "=== [3/9] Create runtime user/dirs ==="
 id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
 mkdir -p /opt/turnkey-mailer
 # Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
-rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a "$SCRIPT_DIR/." /opt/turnkey-mailer/
-# Sanitize the deployed config file to remove comments and trailing whitespace
-if [ -f /opt/turnkey-mailer/config.env ]; then
-    sed -i -e 's/#.*$//' -e 's/[[:space:]]*$//' /opt/turnkey-mailer/config.env
-fi
+rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' --exclude 'config.env' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a -R "$SCRIPT_DIR/." /opt/turnkey-mailer/
+
+# Generate a clean, sanitized config.env on the server
+cat > /opt/turnkey-mailer/config.env << EOL
+ROOT_DOMAIN=${ROOT_DOMAIN}
+SENDING_SUBDOMAIN=${SENDING_SUBDOMAIN}
+CF_API_TOKEN=${CF_API_TOKEN}
+CF_ZONE_ID=${CF_ZONE_ID}
+DMARC_RUA_EMAIL=${DMARC_RUA_EMAIL}
+MAX_CONCURRENCY_PER_MX=${MAX_CONCURRENCY_PER_MX}
+BOUNCE_LISTEN_PORT=${BOUNCE_LISTEN_PORT}
+UNSUB_HTTP_PORT=${UNSUB_HTTP_PORT}
+ENABLE_MTA_STS=${ENABLE_MTA_STS}
+MTA_STS_MODE=${MTA_STS_MODE}
+EOL
 mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
 chown -R mailer:mailer /opt/turnkey-mailer
 chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
