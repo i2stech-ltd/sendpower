@@ -179,7 +179,7 @@ echo "Public IP: ${SERVER_IP}"
 hostnamectl set-hostname "${MAIL_HOST}" || true
 echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts.tmp.$$ || true
 # de-dupe hosts entry
-if ! grep -qE "\s${MAIL_HOST}(\s|$)" /etc/hosts; then
+if ! grep -qE "[[:space:]]${MAIL_HOST}([[:space:]]|$)" /etc/hosts; then
   echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts
 fi
 rm -f /etc/hosts.tmp.$$ || true
@@ -370,7 +370,7 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
-echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner
+echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner"
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
 
 # --- Display DNS Records ---
@@ -382,7 +382,7 @@ MX_VAL="10 ${MAIL_HOST}"
 SPF_VAL="${SPF_RECORD}"
 DKIM_VAL="v=DKIM1; k=rsa; p=..."
 DMARC_VAL="${DMARC_RECORD}"
-MTA_STS_ID_VAL="v=STSv1; id=$(date +%s)"
+MTA_STS_ID_VAL="v=STSv1; id="$(date +%s)""
 MTA_STS_CNAME_VAL="${MAIL_HOST}"
 TLS_RPT_VAL="${TLS_RPT_RECORD}"
 BIMI_VAL="${BIMI_RECORD}"
@@ -425,56 +425,53 @@ echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... (This may take a moment f
 sleep 10 # Give records a moment to propagate before checking
 
 check_record() {
-  local type=$1
-  local host=$2
-  local expected_value=$3
-  local query_type=$4
-  [[ -z "$query_type" ]] && query_type=$type
+    local type=$1
+    local host=$2
+    local expected_value=$3
+    local query_type=$4
+    [[ -z "$query_type" ]] && query_type=$type
 
-  echo -n "- Verifying ${type} record for ${host}... "
-  # Use dig and +short to get a clean answer. Query Google's DNS to avoid local cache issues.
-  if ! command -v dig &> /dev/null; then
-    echo -e "${C_YELLOW}SKIPPED - dig not found${C_RESET}"
-    return
-  fi
-  local result=$(dig +short @8.8.8.8 "$host" "$query_type")
-
-  if [[ -z "$result" ]]; then
-    echo -e "${C_RED}NOT FOUND${C_RESET}"
-    return
-  fi
-
-  # For TXT records, dig wraps the result in quotes, so we need to handle that.
-  result=$(echo "$result" | sed 's/^"//' | sed 's/"$//')
-
-  if [[ "$type" == "MX" ]]; then
-    # MX records have a priority number
-    if [[ "$result" == *"$expected_value"* ]]; then
-      echo -e "${C_GREEN}OK${C_RESET}"
-    else
-      echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
+    echo -n "- Verifying ${type} record for ${host}... "
+    if ! command -v dig &> /dev/null; then
+        echo -e "${C_YELLOW}SKIPPED - dig not found${C_RESET}"
+        return
     fi
-  elif [[ "$type" == "TXT" ]]; then
-     # SPF/DMARC can have slight variations but should contain the core part.
-     # DKIM key is too long to compare directly, just check for presence.
-     if [[ "$host" == dkim.* ]]; then
-        if [[ "$result" == "v=DKIM1;"* ]]; then
+    
+    local result
+    result=$(dig +short @8.8.8.8 "$host" "$query_type")
+
+    if [[ -z "$result" ]]; then
+        echo -e "${C_RED}NOT FOUND${C_RESET}"
+        return
+    fi
+
+    result=$(echo "$result" | sed 's/^"//' | sed 's/"$//')
+
+    if [[ "$type" == "MX" ]]; then
+        if [[ "$result" == *"$expected_value"* ]]; then
             echo -e "${C_GREEN}OK${C_RESET}"
         else
-            echo -e "${C_RED}FAIL${C_RESET} - Found: '${result}'"
+            echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
         fi
-     elif [[ "$result" == *"$expected_value"* ]]; then
-        echo -e "${C_GREEN}OK${C_RESET}"
-     else
-        echo -e "${C_RED}FAIL${C_RESET} - Expected: '*${expected_value}*', Found: '${result}'"
-     fi
-  else
-    if [[ "$result" == *"$expected_value"* ]]; then
-      echo -e "${C_GREEN}OK${C_RESET}"
+    elif [[ "$type" == "TXT" ]]; then
+        if [[ "$host" == dkim.* ]]; then
+            if [[ "$result" == "v=DKIM1;"* ]]; then
+                echo -e "${C_GREEN}OK${C_RESET}"
+            else
+                echo -e "${C_RED}FAIL${C_RESET} - Found: '${result}'"
+            fi
+        elif [[ "$result" == *"$expected_value"* ]]; then
+            echo -e "${C_GREEN}OK${C_RESET}"
+        else
+            echo -e "${C_RED}FAIL${C_RESET} - Expected: '*${expected_value}*', Found: '${result}'"
+        fi
     else
-      echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
+        if [[ "$result" == *"$expected_value"* ]]; then
+            echo -e "${C_GREEN}OK${C_RESET}"
+        else
+            echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
+        fi
     fi
-  fi
 }
 
 check_record "A" "${MAIL_HOST}" "${SERVER_IP}"
@@ -509,273 +506,3 @@ if systemctl is-active --quiet apache2; then
   systemctl stop apache2
 fi
 systemctl stop nginx || true
-MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
-ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
-MTA_STS_MODE="${MTA_STS_MODE:-testing}"
-
-mkdir -p /var/www/html/.well-known
-cat > /var/www/html/.well-known/mta-sts.txt <<EOF
-version: STSv1
-mode: ${MTA_STS_MODE}
-mx: ${MAIL_HOST}
-max_age: ${MTA_STS_MAX_AGE}
-EOF
-
-# Copy BIMI logo to web root if enabled and present
-if [[ -n "${BIMI_LOGO_URL}" ]]; then
-  if [[ -f ./bimi_logo.svg ]]; then
-    BIMI_FILENAME=$(basename "${BIMI_LOGO_URL}")
-    echo -e "${C_CYAN}${E_INFO} Copying local 'bimi_logo.svg' to web root as '${BIMI_FILENAME}'...${C_RESET}"
-    cp ./bimi_logo.svg "/var/www/html/${BIMI_FILENAME}"
-  else
-    echo -e "${C_YELLOW}${E_WARN} BIMI is enabled (BIMI_LOGO_URL is set), but 'bimi_logo.svg' was not found in the script directory. Skipping copy.${C_RESET}"
-  fi
-fi
-
-# Basic nginx site for mail host (unsubscribe proxy) and mta-sts host (policy)
-cat > /etc/nginx/sites-available/turnkey-mailer <<EOF
-server {
-    listen 80;
-    listen [::]:80;
-    server_name ${MAIL_HOST};
-    location /.well-known/mta-sts.txt { root /var/www/html; }
-    location /unsub { proxy_pass http://127.0.0.1:${UNSUB_HTTP_PORT}; proxy_set_header Host \$host; proxy_set_header X-Real-IP \$remote_addr; }
-    location /unsubscribe { proxy_pass http://127.0.0.1:${UNSUB_HTTP_PORT}; proxy_set_header Host \$host; proxy_set_header X-Real-IP \$remote_addr; }
-    location / { return 200 'ok'; add_header Content-Type text/plain; }
-}
-server {
-    listen 80;
-    listen [::]:80;
-    server_name ${MTA_STS_HOST};
-    location /.well-known/mta-sts.txt { root /var/www/html; }
-    location / { return 404; }
-}
-EOF
-ln -sf /etc/nginx/sites-available/turnkey-mailer /etc/nginx/sites-enabled/turnkey-mailer
-rm -f /etc/nginx/sites-enabled/default || true
-# Test the nginx configuration. Certbot will handle the restart.
-if ! nginx -t; then
-    echo "[WARN] Nginx config test failed. Certbot may fail."
-fi
-
-# Add tracking server block if enabled
-if [[ "${ENABLE_TRACKING}" == "true" ]]; then
-  TRACKING_HOST="${TRACKING_SUBDOMAIN}.${ROOT_DOMAIN}"
-  cat >> /etc/nginx/sites-available/turnkey-mailer <<EOF
-server {
-    listen 80;
-    listen [::]:80;
-    server_name ${TRACKING_HOST};
-    location / {
-        proxy_pass http://unix:/opt/turnkey-mailer/tracker.sock;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    }
-}
-EOF
-fi
-
-# Certbot (HTTP-01). MTA-STS cert is best-effort; it needs DNS propagation.
-if command -v certbot >/dev/null 2>&1; then
-  CERTBOT_DOMAINS="-d ${MAIL_HOST}"
-  if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-    CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${MTA_STS_HOST}"
-  fi
-  if [[ "${ENABLE_TRACKING}" == "true" ]]; then
-    CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${TRACKING_HOST}"
-  fi
-
-  echo -e "${C_CYAN}${E_INFO} Checking DNS propagation for ${MAIL_HOST}...${C_RESET}"
-  MAX_RETRIES=10
-  RETRY_COUNT=0
-  SUCCESS=false
-  while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-    # Check for A record specifically
-    if host -t A "${MAIL_HOST}" 1.1.1.1 | grep "has address" >/dev/null; then
-      echo -e "${C_GREEN}${E_CHECK} DNS A record found for ${MAIL_HOST}!${C_RESET}"
-      SUCCESS=true
-      break
-    fi
-    RETRY_COUNT=$((RETRY_COUNT + 1))
-    echo -e "${C_YELLOW}${E_WARN} DNS not propagated yet. Retrying in 30 seconds... (${RETRY_COUNT}/${MAX_RETRIES})${C_RESET}"
-    sleep 30
-  done
-
-  if [ "$SUCCESS" = true ]; then
-    echo -e "${C_CYAN}Attempting to obtain certificate for ${MAIL_HOST}...${C_RESET}"
-    if certbot certonly --standalone -d "${MAIL_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
-      echo -e "${C_GREEN}${E_CHECK} Successfully obtained certificate for ${MAIL_HOST}!${C_RESET}"
-      postconf -e "smtpd_tls_cert_file = /etc/letsencrypt/live/${MAIL_HOST}/fullchain.pem"
-      postconf -e "smtpd_tls_key_file = /etc/letsencrypt/live/${MAIL_HOST}/privkey.pem"
-    else
-      echo -e "${C_RED}${E_ERROR} Certbot for ${MAIL_HOST} failed critically. Deployment cannot continue.${C_RESET}"
-      exit 1
-    fi
-  else
-    echo -e "${C_RED}${E_ERROR} DNS A record for ${MAIL_HOST} did not propagate. Deployment cannot continue.${C_RESET}"
-    echo -e "${C_YELLOW}Please check your DNS settings for ${MAIL_HOST} and ensure it points to ${SERVER_IP}.${C_RESET}"
-    exit 1
-  fi
-
-  # Now handle MTA-STS, Nginx should be running or will be started soon
-  if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-    echo -e "${C_CYAN}${E_INFO} Checking DNS propagation for ${MTA_STS_HOST}...${C_RESET}"
-    MAX_RETRIES=10
-    RETRY_COUNT=0
-    SUCCESS=false
-    while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-      if host "${MTA_STS_HOST}" 1.1.1.1 >/dev/null; then
-        echo -e "${C_GREEN}${E_CHECK} DNS record found for ${MTA_STS_HOST}!${C_RESET}"
-        SUCCESS=true
-        break
-      fi
-      RETRY_COUNT=$((RETRY_COUNT + 1))
-      echo -e "${C_YELLOW}${E_WARN} DNS not propagated yet. Retrying in 30 seconds... (${RETRY_COUNT}/${MAX_RETRIES})${C_RESET}"
-      sleep 30
-    done
-
-    if [ "$SUCCESS" = true ]; then
-      echo -e "${C_CYAN}Attempting to obtain certificate for ${MTA_STS_HOST}...${C_RESET}"
-      # We need to start Nginx for the HTTP-01 challenge with --nginx plugin
-      systemctl start nginx
-      if ! certbot certonly --nginx -d "${MTA_STS_HOST}" --non-interactive --agree-tos -m "${DMARC_RUA_EMAIL}" --keep-until-expiring; then
-        echo -e "${C_YELLOW}${E_WARN} Certbot for ${MTA_STS_HOST} failed despite DNS record being present. Check logs.${C_RESET}"
-      else
-        echo -e "${C_GREEN}${E_CHECK} Successfully obtained certificate for ${MTA_STS_HOST}!${C_RESET}"
-      fi
-      # Stop Nginx again to allow the script's main flow to control it
-      systemctl stop nginx
-    else
-      echo -e "${C_RED}${E_ERROR} DNS record for ${MTA_STS_HOST} did not propagate after several attempts. Skipping certificate step.${C_RESET}"
-      echo -e "${C_YELLOW}You can try re-running the script later or run 'certbot certonly --nginx -d ${MTA_STS_HOST}' manually.${C_RESET}"
-    fi
-  fi
-fi
-
-echo -e "\n${C_BLUE}${E_COG} [8/9] Restart services + harden host ${C_RESET}"
-systemctl enable rsyslog >/dev/null 2>&1 || true
-systemctl restart rsyslog || true
-systemctl enable opendkim
-systemctl restart opendkim
-systemctl enable postfix
-systemctl restart postfix
-systemctl enable fail2ban >/dev/null 2>&1 || true
-systemctl restart fail2ban || true
-
-# Basic fail2ban jail for postfix abuse (uses local logs)
-mkdir -p /etc/fail2ban/jail.d
-cat > /etc/fail2ban/jail.d/turnkey-postfix.local <<'EOF'
-[postfix]
-enabled = true
-maxretry = 5
-findtime = 10m
-bantime = 1h
-EOF
-systemctl restart fail2ban || true
-
-# SSH hardening (minimal, safe-ish): disable password auth only if user explicitly opts in by creating /etc/turnkey-mailer.allow_ssh_hardening
-if [[ -f /etc/turnkey-mailer.allow_ssh_hardening ]]; then
-  sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config || true
-  systemctl reload ssh || systemctl reload sshd || true
-  echo "[INFO] SSH password auth disabled (flag file present)."
-else
-  echo "[INFO] SSH hardening skipped (create /etc/turnkey-mailer.allow_ssh_hardening to disable password auth)."
-fi
-
-# Unsubscribe HTTP endpoint service (simple, optional but useful)
-cat > /etc/systemd/system/turnkey-unsub.service <<EOF
-[Unit]
-Description=Turnkey Mailer unsubscribe endpoint
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/turnkey-mailer
-Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
-ExecStart=/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/unsubscribe_server.py --host 127.0.0.1 --port ${UNSUB_HTTP_PORT} --config /opt/turnkey-mailer/config.env
-Restart=always
-RestartSec=2
-User=mailer
-Group=mailer
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-systemctl daemon-reload
-systemctl enable turnkey-unsub.service >/dev/null 2>&1 || true
-systemctl restart turnkey-unsub.service || true
-
-# Tracking endpoint service (optional)
-if [[ "${ENABLE_TRACKING:-false}" == "true" ]]; then
-cat > /etc/systemd/system/turnkey-tracker.service <<EOF
-[Unit]
-Description=Turnkey Mailer Tracking Service
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/turnkey-mailer
-Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
-ExecStart=/opt/turnkey-mailer/venv/bin/gunicorn --workers 3 --bind unix:/opt/turnkey-mailer/tracker.sock -m 007 engine.tracker:app
-Restart=always
-RestartSec=2
-User=mailer
-Group=mailer
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  systemctl enable turnkey-tracker.service >/dev/null 2>&1 || true
-  systemctl restart turnkey-tracker.service || true
-fi
-
-# Tracking endpoint service (optional)
-if [[ "${ENABLE_TRACKING:-false}" == "true" ]]; then
-cat > /etc/systemd/system/turnkey-tracker.service <<EOF
-[Unit]
-Description=Turnkey Mailer Tracking Service
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/turnkey-mailer
-Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
-ExecStart=/opt/turnkey-mailer/venv/bin/gunicorn --workers 3 --bind unix:/opt/turnkey-mailer/tracker.sock -m 007 engine.tracker:app
-Restart=always
-RestartSec=2
-User=mailer
-Group=mailer
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  systemctl enable turnkey-tracker.service >/dev/null 2>&1 || true
-  systemctl restart turnkey-tracker.service || true
-fi
-
-echo -e "\n${C_BLUE}${E_LOCK} [9/9] Firewall (UFW) basic rules ${C_RESET}"
-if command -v ufw >/dev/null 2>&1; then
-  ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null 2>&1 || true
-  ufw allow 25/tcp >/dev/null 2>&1 || true
-  ufw allow 80/tcp >/dev/null 2>&1 || true
-  ufw allow 443/tcp >/dev/null 2>&1 || true
-  # keep unsub endpoint local only; expose via reverse proxy if desired
-  ufw --force enable >/dev/null 2>&1 || true
-  ufw status || true
-fi
-
-echo
-echo -e "\n${C_GREEN}${E_ROCKET} DEPLOYMENT COMPLETE ${E_ROCKET}${C_RESET}"
-echo "Server IP:      ${SERVER_IP}"
-echo "Mail host:      ${MAIL_HOST}"
-echo "Sending domain: ${SEND_DOMAIN}"
-echo "Bounce domain:  ${BOUNCE_DOMAIN}"
-echo
-echo "IMPORTANT:"
-echo " 1) Set PTR/rDNS for ${SERVER_IP} -> ${MAIL_HOST} in your VPS provider panel (or configure PTR_PROVIDER in config.env and rerun)."
-echo " 2) Wait for DNS propagation, then run: python3 /opt/turnkey-mailer/engine/cf_provisioner.py --preflight-only"
-echo " 3) Dry-run send: python3 /opt/turnkey-mailer/engine/sender_worker.py --dry-run --config /opt/turnkey-mailer/config.env --recipients /opt/turnkey-mailer/recipients.csv --template /opt/turnkey-mailer/templates/template.html"
-echo " 4) Real send:    python3 /opt/turnkey-mailer/engine/sender_worker.py --config /opt/turnkey-mailer/config.env --recipients /opt/turnkey-mailer/recipients.csv --template /opt/turnkey-mailer/templates/template.html"
-echo
