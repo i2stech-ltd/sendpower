@@ -139,12 +139,11 @@ SENDER_USER="${SENDER_USER:-hello}"
 # --- Define DNS Records ---
 SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
 DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
-TLS_RPT_RECORD="v=TLSRPTv1; rua=mailto:${TLS_RPT_EMAIL}"
+TLS_RPT_RECORD="v=TLSRPTv1; rua=mailto:${TLS_RPT_EMAIL}"# BIMI record
+BIMI_RECORD=""
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
   BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
-fi
-
-if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
+fiif [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
   echo "[ERROR] Set ROOT_DOMAIN in config.env"
   exit 1
 fi
