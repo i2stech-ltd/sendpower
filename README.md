@@ -1,13 +1,6 @@
 <div align="center">
 
-<pre>
-███████╗███████╗███╗   ██╗██████╗ ██████╗  ██████╗ ██╗    ██╗███████╗██████╗
-██╔════╝██╔════╝████╗  ██║██╔══██╗██╔══██╗██╔═══██╗██║    ██║██╔════╝██╔══██╗
-███████╗█████╗  ██╔██╗ ██║██║  ██║██████╔╝██║   ██║██║ █╗ ██║█████╗  ██████╔╝
-╚════██║██╔══╝  ██║╚██╗██║██║  ██║██╔══██╗██║   ██║██║███╗██║██╔══╝  ██╔══██╗
-███████║███████╗██║ ╚████║██████╔╝██║  ██║╚██████╔╝╚███╔███╔╝███████╗██║  ██║
-╚══════╝╚══════╝╚═╝  ╚═══╝╚═════╝ ╚═╝  ╚═╝ ╚═════╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝
-</pre>
+# 🚀 SendPower 🚀
 
 ### The Autonomous Deliverability Platform
 
@@ -29,7 +22,7 @@ SendPower is built on the truth: **The only way to guarantee inbox placement is 
 
 This is achieved through the evolution of our four pillars into a single, integrated, and sentient system.
 
-### Pillar 1: The Content Polymorphism Engine™ (CPE)
+### 🧬 Pillar 1: The Content Polymorphism Engine™ (CPE)
 
 *   **Conventional Logic:** Test content against spam filters.
 *   **Evolved Logic:** Make content impossible to filter. The CPE ensures that no two emails leaving your system are ever identical from the perspective of a scanning engine. This is not simple word-spinning. This is deep, structural obfuscation.
@@ -37,7 +30,7 @@ This is achieved through the evolution of our four pillars into a single, integr
     *   **Text & Character Obfuscation:** The CPE leverages a deep understanding of Unicode to replace characters with visually identical but technically different homoglyphs. It injects zero-width spaces and other non-rendering characters to break filter signatures without altering the visual output.
     *   **Link Cloaking & Redirection Chains:** All links are automatically routed through a dynamically generated chain of high-reputation redirectors. The final destination URL is obfuscated and only revealed upon the user's click, keeping it hidden from pre-emptive URL scanners.
 
-### Pillar 2: The Predictive Engagement & List AI™
+### 🧠 Pillar 2: The Predictive Engagement & List AI™
 
 *   **Conventional Logic:** Remove known-bad emails.
 *   **Evolved Logic:** Treat the list as a strategic asset to be cultivated and exploited. This AI goes far beyond simple hygiene.
@@ -45,7 +38,7 @@ This is achieved through the evolution of our four pillars into a single, integr
     *   **Engagement Scoring:** The AI moves beyond unreliable open-rates. It scores recipients based on a matrix of data points: the age of the domain, the complexity of the address, historical SMTP responses, and more. This score determines *how*, *when*, and from *which IP* a recipient is contacted.
     *   **Automated Sunset & Re-engagement:** Low-scoring or unengaged recipients are not simply discarded. They are automatically moved to autonomous, low-stakes re-engagement campaigns sent from semi-disposable IPs. If they re-engage, they are promoted back to the A-list. If not, they are sunsetted, maximizing list value while protecting your primary reputation.
 
-### Pillar 3: The Swarm Infrastructure Governor™
+### 🌐 Pillar 3: The Swarm Infrastructure Governor™
 
 *   **Conventional Logic:** Adjust the sending speed of one server.
 *   **Evolved Logic:** Orchestrate an entire swarm of sending servers as a single, intelligent entity. The Governor thinks like a load balancer and a traffic shaper for a global ESP.
@@ -53,7 +46,7 @@ This is achieved through the evolution of our four pillars into a single, integr
     *   **Domain-Specific Performance Profiles:** The system learns and stores the unique sending limits, throttling patterns, and acceptable bounce rates for every major mail provider. It then builds a unique sending strategy for each one, ensuring maximum throughput without tripping automated defenses.
     *   **Automated IP Warm-up Cycles:** When a new IP is added to the swarm, the Governor automatically initiates a warm-up protocol. It begins by sending low volumes of high-engagement mail (e.g., to your own seed accounts) and gradually ramps up, building a pristine reputation before the IP is added to the main sending rotation.
 
-### Pillar 4: Autonomous Infrastructure Generation™ (AIG)
+### 🤖 Pillar 4: Autonomous Infrastructure Generation™ (AIG)
 
 *   **Conventional Logic:** Guide a user through a manual setup.
 *   **Evolved Logic:** Generate and manage the entire sending infrastructure programmatically. The AIG is the ultimate force multiplier, turning API keys into a fully-formed, self-healing sending hydra.

@@ -1,4 +1,23 @@
 #!/usr/bin/env bash
+
+# Color and emoji definitions
+C_BLUE="\033[1;34m"
+C_GREEN="\033[1;32m"
+C_RED="\033[1;31m"
+C_YELLOW="\033[1;33m"
+C_CYAN="\033[1;36m"
+C_RESET="\033[0m"
+
+E_ROCKET="🚀"
+E_CHECK="✅"
+E_WARN="⚠️"
+E_ERROR="❌"
+E_INFO="ℹ️"
+E_COG="⚙️"
+E_LOCK="🔒"
+E_MAIL="📧"
+E_GLOBE="🌐"
+E_WRENCH="🔧"
 set -euo pipefail
 
 # Turnkey Mailer one-command bootstrapper
@@ -109,7 +128,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "=== [1/9] Preflight: OS, hostname, IP, port 25 ==="
+echo -e "\n${C_BLUE}${E_ROCKET} [1/9] Preflight: OS, hostname, IP, port 25 ${C_RESET}"
 if [[ -f /etc/os-release ]]; then . /etc/os-release; echo "OS: ${PRETTY_NAME:-unknown}"; fi
 SERVER_IP="$(curl -fsS https://api.ipify.org || true)"
 if [[ -z "$SERVER_IP" ]]; then
@@ -137,14 +156,14 @@ else
   echo "       Unblock/request port 25 before expecting real delivery."
 fi
 
-echo "=== [2/9] Install packages ==="
+echo -e "\n${C_BLUE}${E_WRENCH} [2/9] Install packages ${C_RESET}"
 apt-get update -y
 apt-get install -y --no-install-recommends \
   ca-certificates curl dnsutils git jq python3 python3-venv python3-pip \
   postfix opendkim opendkim-tools mailutils certbot python3-certbot-nginx \
   ufw rsyslog fail2ban nginx
 
-echo "=== [3/9] Create runtime user/dirs ==="
+echo -e "\n${C_BLUE}${E_COG} [3/9] Create runtime user/dirs ${C_RESET}"
 id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
 mkdir -p /opt/turnkey-mailer
 # Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
@@ -167,14 +186,14 @@ mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/t
 chown -R mailer:mailer /opt/turnkey-mailer
 chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
 
-echo "=== [3.5/9] Create Python virtual environment ==="
+echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment ${C_RESET}"
 if [ ! -d "/opt/turnkey-mailer/venv" ]; then
     python3 -m venv /opt/turnkey-mailer/venv
     echo "Created Python virtual environment."
     chown -R mailer:mailer /opt/turnkey-mailer/venv
 fi
 
-echo "=== [4/9] Configure OpenDKIM keys ==="
+echo -e "\n${C_BLUE}${E_LOCK} [4/9] Configure OpenDKIM keys ${C_RESET}"
 mkdir -p "/etc/opendkim/keys/${SEND_DOMAIN}"
 if [[ ! -f "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" ]]; then
   opendkim-genkey -b 2048 -d "${SEND_DOMAIN}" -D "/etc/opendkim/keys/${SEND_DOMAIN}" -s default -v
@@ -214,7 +233,7 @@ ${MAIL_HOST}
 ${SEND_DOMAIN}
 EOF
 
-echo "=== [5/9] Configure Postfix (main mail host + send-only defaults) ==="
+echo -e "\n${C_BLUE}${E_MAIL} [5/9] Configure Postfix ${C_RESET}"
 # Basic safe defaults; operator should review
 postconf -e "myhostname = ${MAIL_HOST}"
 postconf -e "mydomain = ${SEND_DOMAIN}"
@@ -310,11 +329,11 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
-echo "=== [6/9] Provision Cloudflare DNS (idempotent upsert) ==="
+echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision Cloudflare DNS ${C_RESET}"
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
 
-echo "=== [7/9] Obtain/refresh TLS certs + configure HTTPS (best effort) ==="
+echo -e "\n${C_BLUE}${E_LOCK} [7/9] Obtain/refresh TLS certs + configure HTTPS ${C_RESET}"
 systemctl stop nginx || true
 MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
@@ -369,7 +388,7 @@ if command -v certbot >/dev/null 2>&1; then
   fi
 fi
 
-echo "=== [8/9] Restart services + harden host ==="
+echo -e "\n${C_BLUE}${E_COG} [8/9] Restart services + harden host ${C_RESET}"
 systemctl enable rsyslog >/dev/null 2>&1 || true
 systemctl restart rsyslog || true
 systemctl enable opendkim
@@ -423,7 +442,7 @@ systemctl daemon-reload
 systemctl enable turnkey-unsub.service >/dev/null 2>&1 || true
 systemctl restart turnkey-unsub.service || true
 
-echo "=== [9/9] Firewall (UFW) basic rules ==="
+echo -e "\n${C_BLUE}${E_LOCK} [9/9] Firewall (UFW) basic rules ${C_RESET}"
 if command -v ufw >/dev/null 2>&1; then
   ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null 2>&1 || true
   ufw allow 25/tcp >/dev/null 2>&1 || true
@@ -435,7 +454,7 @@ if command -v ufw >/dev/null 2>&1; then
 fi
 
 echo
-echo "=== DEPLOYMENT COMPLETE ==="
+echo -e "\n${C_GREEN}${E_ROCKET} DEPLOYMENT COMPLETE ${E_ROCKET}${C_RESET}"
 echo "Server IP:      ${SERVER_IP}"
 echo "Mail host:      ${MAIL_HOST}"
 echo "Sending domain: ${SEND_DOMAIN}"
