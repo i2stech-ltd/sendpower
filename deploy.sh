@@ -452,7 +452,7 @@ check_record() {
     if [[ "$result" == *"$expected_value"* ]]; then
       echo -e "${C_GREEN}OK${C_RESET}"
     else
-      echo -e "${C_RED}FAIL${C_RESET} (Expected: '${expected_value}', Found: '${result}')"
+      echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
     fi
   elif [[ "$type" == "TXT" ]]; then
      # SPF/DMARC can have slight variations but should contain the core part.
@@ -461,18 +461,18 @@ check_record() {
         if [[ "$result" == "v=DKIM1;"* ]]; then
             echo -e "${C_GREEN}OK${C_RESET}"
         else
-            echo -e "${C_RED}FAIL${C_RESET} (Found: '${result}')"
+            echo -e "${C_RED}FAIL${C_RESET} - Found: '${result}'"
         fi
      elif [[ "$result" == *"$expected_value"* ]]; then
         echo -e "${C_GREEN}OK${C_RESET}"
      else
-        echo -e "${C_RED}FAIL${C_RESET} (Expected: '*${expected_value}*', Found: '${result}')"
+        echo -e "${C_RED}FAIL${C_RESET} - Expected: '*${expected_value}*', Found: '${result}'"
      fi
   else
     if [[ "$result" == *"$expected_value"* ]]; then
       echo -e "${C_GREEN}OK${C_RESET}"
     else
-      echo -e "${C_RED}FAIL${C_RESET} (Expected: '${expected_value}', Found: '${result}')"
+      echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
     fi
   fi
 }
