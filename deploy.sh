@@ -249,6 +249,9 @@ chown -R opendkim:opendkim /etc/opendkim
 chmod 700 /etc/opendkim/keys
 chmod 600 "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" || true
 
+# Extract DKIM public key for display and verification. Clean up the multi-line record into a single string.
+DKIM_RECORD_VALUE=$(tr -d '\n' < "/etc/opendkim/keys/${SEND_DOMAIN}/default.txt" | sed -e 's/.*IN TXT ("//' -e 's/" )//' -e 's/" "//g')
+
 cat > /etc/opendkim.conf <<EOF
 Syslog                  yes
 UMask                   007
@@ -383,7 +386,7 @@ echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${R
 A_VAL="${SERVER_IP}"
 MX_VAL="10 ${MAIL_HOST}"
 SPF_VAL="${SPF_RECORD}"
-DKIM_VAL="v=DKIM1; k=rsa; p=..."
+DKIM_VAL="${DKIM_RECORD_VALUE}"
 DMARC_VAL="${DMARC_RECORD}"
 MTA_STS_ID_VAL="v=STSv1; id="$(date +%s)""
 MTA_STS_CNAME_VAL="${MAIL_HOST}"
@@ -401,7 +404,7 @@ printf "+------------------+--------------------------------+-------------------
 printf "$TABLE_ROW_FMT" "A" "${MAIL_HOST}" "${A_VAL}"
 printf "$TABLE_ROW_FMT" "MX" "${SEND_DOMAIN}" "${MX_VAL}"
 printf "$TABLE_ROW_FMT" "TXT/SPF" "${SEND_DOMAIN}" "${SPF_VAL}"
-printf "$TABLE_ROW_FMT" "TXT/DKIM" "dkim._domainkey.${SEND_DOMAIN}" "${DKIM_VAL}"
+printf "$TABLE_ROW_FMT" "TXT/DKIM" "default._domainkey.${SEND_DOMAIN}" "${DKIM_VAL}"
 printf "$TABLE_ROW_FMT" "TXT/DMARC" "_dmarc.${SEND_DOMAIN}" "${DMARC_VAL}"
 
 if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
@@ -431,49 +434,31 @@ check_record() {
     local type=$1
     local host=$2
     local expected_value=$3
-    local query_type=$4
-    [[ -z "$query_type" ]] && query_type=$type
+    local query_type=${4:-$type}
 
     echo -n "- Verifying ${type} record for ${host}... "
     if ! command -v dig &> /dev/null; then
-        echo -e "${C_YELLOW}SKIPPED - dig not found${C_RESET}"
+        echo -e "${C_YELLOW}SKIPPED (dig not found)${C_RESET}"
         return
     fi
-    
+
     local result
-    result=$(dig +short @8.8.8.8 "$host" "$query_type")
+    result=$(dig +short @8.8.8.8 "$host" "$query_type" | tr -d '"' | tr ' ' '\n' | sort | tr '\n' ' ')
 
     if [[ -z "$result" ]]; then
         echo -e "${C_RED}NOT FOUND${C_RESET}"
         return
     fi
 
-    result=$(echo "$result" | sed 's/^"//' | sed 's/"$//')
+    # Normalize expected value for comparison
+    local normalized_expected=$(echo "$expected_value" | tr -d '"' | tr ' ' '\n' | sort | tr '\n' ' ')
 
-    if [[ "$type" == "MX" ]]; then
-        if [[ "$result" == *"$expected_value"* ]]; then
-            echo -e "${C_GREEN}OK${C_RESET}"
-        else
-            echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
-        fi
-    elif [[ "$type" == "TXT" ]]; then
-        if [[ "$host" == dkim.* ]]; then
-            if [[ "$result" == "v=DKIM1;"* ]]; then
-                echo -e "${C_GREEN}OK${C_RESET}"
-            else
-                echo -e "${C_RED}FAIL${C_RESET} - Found: '${result}'"
-            fi
-        elif [[ "$result" == *"$expected_value"* ]]; then
-            echo -e "${C_GREEN}OK${C_RESET}"
-        else
-            echo -e "${C_RED}FAIL${C_RESET} - Expected: '*${expected_value}*', Found: '${result}'"
-        fi
+    if [[ "$result" == *"$normalized_expected"* ]]; then
+        echo -e "${C_GREEN}OK${C_RESET}"
     else
-        if [[ "$result" == *"$expected_value"* ]]; then
-            echo -e "${C_GREEN}OK${C_RESET}"
-        else
-            echo -e "${C_RED}FAIL${C_RESET} - Expected: '${expected_value}', Found: '${result}'"
-        fi
+        echo -e "${C_RED}FAIL${C_RESET}"
+        echo "    Expected: ${normalized_expected}"
+        echo "    Found:    ${result}"
     fi
 }
 
@@ -481,7 +466,7 @@ check_record "A" "${MAIL_HOST}" "${SERVER_IP}"
 check_record "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
 check_record "TXT" "${SEND_DOMAIN}" "v=spf1"
 check_record "TXT" "_dmarc.${SEND_DOMAIN}" "v=DMARC1"
-check_record "TXT" "dkim._domainkey.${SEND_DOMAIN}" "v=DKIM1"
+check_record "TXT" "default._domainkey.${SEND_DOMAIN}" "v=DKIM1"
 
 if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
   check_record "TXT" "_mta-sts.${SEND_DOMAIN}" "v=STSv1"
