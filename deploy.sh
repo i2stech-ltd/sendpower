@@ -124,6 +124,7 @@ TLS_RPT_EMAIL="${TLS_RPT_EMAIL:-${DMARC_RUA_EMAIL}}"
 ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
 TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
 BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
+MTA_STS_MAX_AGE="${MTA_STS_MAX_AGE:-604800}"
 
 # --- Define derived variables ---
 if [[ -n "$SENDING_SUBDOMAIN" ]]; then
@@ -492,7 +493,6 @@ systemctl stop nginx || true
 MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
 MTA_STS_MODE="${MTA_STS_MODE:-testing}"
-MTA_STS_MAX_AGE="${MTA_STS_MAX_AGE:-86400}"
 
 mkdir -p /var/www/html/.well-known
 cat > /var/www/html/.well-known/mta-sts.txt <<EOF
