@@ -13,11 +13,22 @@ def get_env(config_path, name, default=None):
         with open(config_path) as f:
             for line in f:
                 line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
                 if line.startswith(f"{name}="):
                     value = line.split('=', 1)[1]
-                    # Remove quotes and comments
-                    value = re.sub(r"^["\']|["\']\s*#.*$|["\']$", "", value)
-                    value = re.sub(r"\s*#.*$", "", value).strip()
+                    
+                    # 1. Remove comments
+                    if '#' in value:
+                        value = value.split('#', 1)[0]
+                    
+                    # 2. Strip whitespace
+                    value = value.strip()
+                    
+                    # 3. Remove surrounding quotes
+                    if (value.startswith('"') and value.endswith('"')) or (value.startswith("'") and value.endswith("'")):
+                        value = value[1:-1]
+                        
                     return value
     except FileNotFoundError:
         pass # Fallback to os.getenv
