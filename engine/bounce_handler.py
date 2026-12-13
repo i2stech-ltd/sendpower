@@ -16,7 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-from common import ROOT, db_connect, load_env, log_line, suppress, ensure_dirs
+from common import ROOT, load_env, log_line, ensure_dirs
+from database import add_to_suppression_list, get_email_by_token, init_db
 
 
 def extract_emails(text: str) -> list[str]:
@@ -69,14 +70,12 @@ def main():
     is_hard = any(s in lower for s in hard_signals)
     is_soft = (not is_hard) and any(s in lower for s in soft_signals)
 
-    conn = db_connect(env)
+    init_db(env)
 
     # Resolve token -> original email if present
     target = None
     if token:
-        row = conn.execute("SELECT email FROM unsub_tokens WHERE token=?", (token,)).fetchone()
-        if row:
-            target = row[0]
+        target = get_email_by_token(token)
 
     # If no token mapping, try to find original recipient in DSN body (Final-Recipient / Original-Recipient)
     if not target:
@@ -88,14 +87,14 @@ def main():
     if target:
         # only suppress hard bounces by default; record soft bounces as detail
         if is_hard or not is_soft:
-            suppress(conn, target, reason, source="dsn", detail=subject[:500])
+            add_to_suppression_list(target, reason)
             log_line(log_path, f"SUPPRESSED {target} reason={reason} token={token or ''}")
         else:
             log_line(log_path, f"SOFT_BOUNCE {target} token={token or ''} subject={subject[:200]}")
     else:
         log_line(log_path, f"BOUNCE_UNMAPPED token={token or ''} emails_found={emails[:5]} subject={subject[:200]}")
 
-    conn.close()
+
 
 
 if __name__ == "__main__":
@@ -103,10 +102,15 @@ if __name__ == "__main__":
         main()
     except Exception as e:
         # never fail hard; Postfix pipe should not bounce-loop
+        # Since this is an error handler for the main script, avoid any DB operations
+        # that might also fail. We'll stick to simple file logging if possible.
         try:
-            env = load_env(str(ROOT / "config.env"))
+            # Attempt to load environment to find log directory
+            env = load_env(os.environ.get("TURNKEY_CONFIG", str(ROOT / "config.env")))
             _, log_dir = ensure_dirs(env)
             log_line(log_dir / "bounces.log", f"BOUNCE_HANDLER_ERROR {e}")
-        except Exception:
-            pass
+        except Exception as log_e:
+            # Fallback if logging itself fails
+            print(f"BOUNCE_HANDLER_ERROR: {e}", file=sys.stderr)
+            print(f"LOGGING_ERROR: {log_e}", file=sys.stderr)
         sys.exit(0)

@@ -9,6 +9,7 @@ import logging
 from colorama import init, Fore, Style
 from sender_worker import send_email # Import the new sending function
 from branding import apply_branding
+from database import is_suppressed, init_db
 
 app = Flask(__name__)
 
@@ -73,19 +74,14 @@ def send_campaign():
 
     # --- Pillar 1: Suppression List Filter ---
     logging.info("[CONTROL PLANE] Applying suppression list filter...")
+    init_db() # Ensure the database is initialized
     try:
         with open(recipients_path) as f:
             recipients = set(l.strip() for l in f)
     except FileNotFoundError:
         recipients = set()
 
-    try:
-        with open(suppression_path) as f:
-            suppression = set(l.strip() for l in f)
-    except FileNotFoundError:
-        suppression = set()
-
-    final_list = {email for email in (recipients - suppression) if '@' in email}
+    final_list = {email for email in recipients if '@' in email and not is_suppressed(email)}
     
     original_count = len(recipients)
     final_count = len(final_list)
