@@ -70,6 +70,16 @@ ENABLE_MTA_STS=true
 # MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
 # MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
 MTA_STS_MODE=testing
+
+# Tracking (optional)
+# Set to 'true' to enable open/click tracking. Default: false
+ENABLE_TRACKING=false
+# Subdomain for tracking links, e.g., 'track'. Default: track
+TRACKING_SUBDOMAIN="track"
+
+# BIMI (optional, advanced)
+# URL to your square, SVG-formatted logo.
+# BIMI_LOGO_URL="https://example.com/logo.svg"
 EOL
 
   exit 1
@@ -91,6 +101,9 @@ BOUNCE_LISTEN_PORT=$(echo "${BOUNCE_LISTEN_PORT:-}" | sed 's/#.*$//' | xargs)
 UNSUB_HTTP_PORT=$(echo "${UNSUB_HTTP_PORT:-}" | sed 's/#.*$//' | xargs)
 ENABLE_MTA_STS=$(echo "${ENABLE_MTA_STS:-}" | sed 's/#.*$//' | xargs)
 MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)
+BIMI_LOGO_URL=$(echo "${BIMI_LOGO_URL:-}" | sed 's/#.*$//' | xargs)
+ENABLE_TRACKING=$(echo "${ENABLE_TRACKING:-}" | sed 's/#.*$//' | xargs)
+TRACKING_SUBDOMAIN=$(echo "${TRACKING_SUBDOMAIN:-}" | sed 's/#.*$//' | xargs)
 
 # Apply defaults after sanitizing
 DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
@@ -99,6 +112,9 @@ BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
 UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
 MTA_STS_MODE="${MTA_STS_MODE:-testing}"
+ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
+TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
+BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
 
 if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
   echo "[ERROR] Set ROOT_DOMAIN in config.env"
@@ -182,6 +198,9 @@ BOUNCE_LISTEN_PORT=${BOUNCE_LISTEN_PORT}
 UNSUB_HTTP_PORT=${UNSUB_HTTP_PORT}
 ENABLE_MTA_STS=${ENABLE_MTA_STS}
 MTA_STS_MODE=${MTA_STS_MODE}
+ENABLE_TRACKING=${ENABLE_TRACKING}
+TRACKING_SUBDOMAIN=${TRACKING_SUBDOMAIN}
+BIMI_LOGO_URL=${BIMI_LOGO_URL}
 EOL
 mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
 chown -R mailer:mailer /opt/turnkey-mailer
@@ -330,8 +349,16 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
-echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision Cloudflare DNS ${C_RESET}"
+echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+
+# --- Define DNS Records ---
+SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
+DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
+if [[ -n "${BIMI_LOGO_URL}" ]]; then
+  BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
+fi
+
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
