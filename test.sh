@@ -3,6 +3,13 @@
 
 set -e # Exit on any error
 
+# --- Activate Virtual Environment ---
+if [ -f "venv/bin/activate" ]; then
+    source venv/bin/activate
+else
+    echo "[WARN] Virtual environment not found. Running with system Python."
+fi
+
 # --- Check for Python --- 
 if ! command -v python3 &> /dev/null
 then

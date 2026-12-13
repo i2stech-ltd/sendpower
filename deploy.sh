@@ -95,10 +95,17 @@ echo "=== [3/9] Create runtime user/dirs ==="
 id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
 mkdir -p /opt/turnkey-mailer
 # Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
-rsync -a --exclude '.git' --exclude '__pycache__' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a "$SCRIPT_DIR/." /opt/turnkey-mailer/
+rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a "$SCRIPT_DIR/." /opt/turnkey-mailer/
 mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
-chown -R mailer:mailer /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
+chown -R mailer:mailer /opt/turnkey-mailer
 chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
+
+echo "=== [3.5/9] Create Python virtual environment ==="
+if [ ! -d "/opt/turnkey-mailer/venv" ]; then
+    python3 -m venv /opt/turnkey-mailer/venv
+    echo "Created Python virtual environment."
+    chown -R mailer:mailer /opt/turnkey-mailer/venv
+fi
 
 echo "=== [4/9] Configure OpenDKIM keys ==="
 mkdir -p "/etc/opendkim/keys/${SEND_DOMAIN}"
@@ -226,9 +233,9 @@ postmap /etc/postfix/virtual_aliases
 
 # Pipe alias in /etc/aliases (local delivery target)
 if ! grep -q '^turnkey-bounce:' /etc/aliases 2>/dev/null; then
-  echo 'turnkey-bounce: "|/usr/bin/python3 /opt/turnkey-mailer/engine/bounce_handler.py"' >> /etc/aliases
+  echo 'turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/bounce_handler.py"' >> /etc/aliases
 else
-  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/usr/bin/python3 /opt/turnkey-mailer/engine/bounce_handler.py"#' /etc/aliases
+  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/bounce_handler.py"#' /etc/aliases
 fi
 newaliases || true
 
@@ -237,8 +244,8 @@ chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
 echo "=== [6/9] Provision Cloudflare DNS (idempotent upsert) ==="
-python3 -m pip install -r /opt/turnkey-mailer/requirements.txt
-python3 /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
+/opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
 
 echo "=== [7/9] Obtain/refresh TLS certs + configure HTTPS (best effort) ==="
 MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
@@ -331,7 +338,7 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/turnkey-mailer
 Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
-ExecStart=/usr/bin/python3 /opt/turnkey-mailer/engine/unsubscribe_server.py --host 127.0.0.1 --port ${UNSUB_HTTP_PORT} --config /opt/turnkey-mailer/config.env
+ExecStart=/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/unsubscribe_server.py --host 127.0.0.1 --port ${UNSUB_HTTP_PORT} --config /opt/turnkey-mailer/config.env
 Restart=always
 RestartSec=2
 User=mailer
