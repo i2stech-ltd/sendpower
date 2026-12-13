@@ -333,7 +333,17 @@ echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision Cloudflare DNS ${C_RESET}"
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
 
-echo -e "\n${C_BLUE}${E_LOCK} [7/9] Obtain/refresh TLS certs + configure HTTPS ${C_RESET}"
+echo -e "\n${C_LOCK}${E_LOCK} [7/9] Obtain/refresh TLS certs + configure HTTPS ${C_RESET}"
+
+# Stop Nginx/Apache to free up port 80 for standalone verification
+if systemctl is-active --quiet nginx; then
+  echo -e "${C_CYAN}${E_INFO} Stopping Nginx temporarily to obtain certificate...${C_RESET}"
+  systemctl stop nginx
+fi
+if systemctl is-active --quiet apache2; then
+  echo -e "${C_CYAN}${E_INFO} Stopping Apache temporarily to obtain certificate...${C_RESET}"
+  systemctl stop apache2
+fi
 systemctl stop nginx || true
 MTA_STS_HOST="mta-sts.${SEND_DOMAIN}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
