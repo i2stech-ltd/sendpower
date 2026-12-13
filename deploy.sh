@@ -7,6 +7,7 @@ C_RED="\033[1;31m"
 C_YELLOW="\033[1;33m"
 C_CYAN="\033[1;36m"
 C_RESET="\033[0m"
+C_WHITE="\033[1;37m"
 
 E_ROCKET="🚀"
 E_CHECK="✅"
@@ -331,7 +332,104 @@ chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engin
 
 echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision Cloudflare DNS ${C_RESET}"
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+# --- Display DNS Records ---
+echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
+printf "+------------------+--------------------------------+------------------------------------------------------+\n"
+printf "| %-16s | %-30s | %-52s |\n" "Type" "Host" "Value"
+printf "+------------------+--------------------------------+------------------------------------------------------+\n"
+printf "| %-16s | %-30s | %-52s |\n" "A" "${MAIL_HOST}" "${SERVER_IP}"
+printf "| %-16s | %-30s | %-52s |\n" "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
+printf "| %-16s | %-30s | %-52s |\n" "TXT (SPF)" "${SEND_DOMAIN}" "'${SPF_RECORD}'"
+printf "| %-16s | %-30s | %-52s |\n" "TXT (DKIM)" "dkim._domainkey.${SEND_DOMAIN}" "'v=DKIM1; k=rsa; p=...'"
+printf "| %-16s | %-30s | %-52s |\n" "TXT (DMARC)" "_dmarc.${SEND_DOMAIN}" "'${DMARC_RECORD}'"
+if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
+printf "| %-16s | %-30s | %-52s |\n" "TXT (MTA-STS)" "_mta-sts.${SEND_DOMAIN}" "'v=STSv1; id=$(date +%s)'"
+printf "| %-16s | %-30s | %-52s |\n" "CNAME (MTA-STS)" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
+fi
+if [[ -n "${BIMI_LOGO_URL}" ]]; then
+printf "| %-16s | %-30s | %-52s |\n" "TXT (BIMI)" "default._bimi.${SEND_DOMAIN}" "'${BIMI_RECORD}'"
+fi
+printf "+------------------+--------------------------------+------------------------------------------------------+\n"
+
+
+# Run Cloudflare provisioner
+echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET}"
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
+echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
+
+# --- Verify DNS Records ---
+echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... (This may take a moment for propagation)${C_RESET}"
+sleep 10 # Give records a moment to propagate before checking
+
+check_record() {
+  local type=$1
+  local host=$2
+  local expected_value=$3
+  local query_type=$4
+  [[ -z "$query_type" ]] && query_type=$type
+
+  echo -n "- Verifying ${type} record for ${host}... "
+  # Use dig and +short to get a clean answer. Query Google's DNS to avoid local cache issues.
+  if ! command -v dig &> /dev/null; then
+    echo -e "${C_YELLOW}SKIPPED (dig not found)${C_RESET}"
+    return
+  fi
+  local result=$(dig +short @8.8.8.8 "$host" "$query_type")
+
+  if [[ -z "$result" ]]; then
+    echo -e "${C_RED}NOT FOUND${C_RESET}"
+    return
+  fi
+
+  # For TXT records, dig wraps the result in quotes, so we need to handle that.
+  result=$(echo "$result" | sed 's/^"//' | sed 's/"$//')
+
+  if [[ "$type" == "MX" ]]; then
+    # MX records have a priority number
+    if [[ "$result" == *"$expected_value"* ]]; then
+      echo -e "${C_GREEN}OK${C_RESET}"
+    else
+      echo -e "${C_RED}FAIL${C_RESET} (Expected: '${expected_value}', Found: '${result}')"
+    fi
+  elif [[ "$type" == "TXT" ]]; then
+     # SPF/DMARC can have slight variations but should contain the core part.
+     # DKIM key is too long to compare directly, just check for presence.
+     if [[ "$host" == dkim.* ]]; then
+        if [[ "$result" == "v=DKIM1;"* ]]; then
+            echo -e "${C_GREEN}OK${C_RESET}"
+        else
+            echo -e "${C_RED}FAIL${C_RESET} (Found: '${result}')"
+        fi
+     elif [[ "$result" == *"$expected_value"* ]]; then
+        echo -e "${C_GREEN}OK${C_RESET}"
+     else
+        echo -e "${C_RED}FAIL${C_RESET} (Expected: '*${expected_value}*', Found: '${result}')"
+     fi
+  else
+    if [[ "$result" == *"$expected_value"* ]]; then
+      echo -e "${C_GREEN}OK${C_RESET}"
+    else
+      echo -e "${C_RED}FAIL${C_RESET} (Expected: '${expected_value}', Found: '${result}')"
+    fi
+  fi
+}
+
+check_record "A" "${MAIL_HOST}" "${SERVER_IP}"
+check_record "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
+check_record "TXT" "${SEND_DOMAIN}" "v=spf1"
+check_record "TXT" "_dmarc.${SEND_DOMAIN}" "v=DMARC1"
+check_record "TXT" "dkim._domainkey.${SEND_DOMAIN}" "v=DKIM1"
+
+if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
+  check_record "TXT" "_mta-sts.${SEND_DOMAIN}" "v=STSv1"
+  check_record "CNAME" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
+fi
+if [[ -n "${BIMI_LOGO_URL}" ]]; then
+  check_record "TXT" "default._bimi.${SEND_DOMAIN}" "v=BIMI1"
+fi
+
+echo -e "\n${C_GREEN}DNS verification complete.${C_RESET}"
+
 
 echo -e "\n${C_LOCK}${E_LOCK} [7/9] Obtain/refresh TLS certs + configure HTTPS ${C_RESET}"
 
