@@ -9,7 +9,49 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 if [[ ! -f ./config.env ]]; then
-  echo "[ERROR] config.env not found. Copy/edit config.env first."
+  echo "[INFO] config.env not found. A default config.env will be created."
+  echo "[INFO] Please review and edit config.env with your actual values, then re-run." 
+
+  # Create a default config.env file for the user to edit.
+  cat > ./config.env <<'EOL'
+# === Turnkey Mailer Configuration ===
+# Domain Settings
+ROOT_DOMAIN="example.com"
+# e.g., 'm1' for m1.example.com, or leave blank to send from root domain
+SENDING_SUBDOMAIN="m1"
+
+# Cloudflare API Credentials (for DNS provisioning)
+# Scoped token with Zone:Read, DNS:Edit permissions for your root domain zone.
+CF_API_TOKEN="your_scoped_dns_edit_token"
+CF_ZONE_ID="your_zone_id"
+
+# Email Addresses
+# Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
+# Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
+DMARC_RUA_EMAIL="postmaster@example.com"
+
+# Sending Configuration
+# Max concurrent connections to a single receiving mail server (MX). Default: 2
+# Max concurrent connections to a single receiving mail server (MX). Default: 2
+MAX_CONCURRENCY_PER_MX=2
+
+# Ports
+# Port for the local bounce handler service. Not exposed publicly. Default: 2525
+# Port for the local bounce handler service. Not exposed publicly. Default: 2525
+BOUNCE_LISTEN_PORT=2525
+# Port for the local unsubscribe HTTP server. Exposed via nginx. Default: 8080
+# Port for the local unsubscribe HTTP server. Exposed via nginx. Default: 8080
+UNSUB_HTTP_PORT=8080
+
+# MTA-STS (optional, advanced)
+# Set to 'false' to disable MTA-STS DNS record creation. Default: true
+# Set to 'false' to disable MTA-STS DNS record creation. Default: true
+ENABLE_MTA_STS=true
+# MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
+# MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
+MTA_STS_MODE=testing
+EOL
+
   exit 1
 fi
 
