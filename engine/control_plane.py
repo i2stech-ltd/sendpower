@@ -6,6 +6,9 @@ import subprocess
 import time
 import os
 import logging
+import base64
+import socket
+from bs4 import BeautifulSoup
 from colorama import init, Fore, Style
 from sender_worker import send_email # Import the new sending function
 from branding import apply_branding
@@ -50,6 +53,29 @@ handler.setFormatter(ColoredFormatter('%(asctime)s - %(levelname)s - %(message)s
 # Add the handler to the logger
 # logger.addHandler(handler) # This is not needed as Flask has its own logger
 
+def is_on_dbl(html_content):
+    """Checks all hrefs in an email against the Spamhaus DBL."""
+    logging.info("[DBL] Checking email links against Spamhaus DBL...")
+    soup = BeautifulSoup(html_content, 'html.parser')
+    links = [a['href'] for a in soup.find_all('a', href=True)]
+    
+    for link in links:
+        try:
+            domain = link.split('//')[1].split('/')[0]
+            query = f"{domain}.dbl.spamhaus.org"
+            # This will raise an exception if the domain is not found
+            socket.gethostbyname(query)
+            logging.error(f"[DBL] FAILED: Domain {domain} is listed on the Spamhaus DBL.")
+            return True # Found on blocklist
+        except socket.gaierror:
+            # This is the expected result for a clean domain
+            continue
+        except Exception as e:
+            logging.warning(f"[DBL] Could not check domain {domain}: {e}")
+            continue
+            
+    logging.info("[DBL] All links passed the DBL check.")
+    return False # Not found on blocklist
 
 
 @app.route('/send', methods=['POST'])
@@ -63,6 +89,7 @@ def send_campaign():
     recipients_path = os.path.join(ROOT_DIR, expand_var(os.getenv('RECIPIENTS_FILE', 'recipients.txt')))
     suppression_path = os.path.join(ROOT_DIR, expand_var(os.getenv('SUPPRESSION_FILE', 'suppression_list.txt')))
     email_body_path = os.path.join(ROOT_DIR, expand_var(os.getenv('EMAIL_BODY_FILE', 'good_email.html')))
+    attachments_path = os.path.join(ROOT_DIR, expand_var(os.getenv('ATTACHMENTS_FILE', 'attachments.txt')))
     sender_user = os.getenv('SENDER_USER', 'sender')
     sender_domain = os.getenv('SENDER_DOMAIN', root_domain)
     sender = f"{sender_user}@{sender_domain}"
@@ -113,6 +140,13 @@ def send_campaign():
     if spam_score > 5.0:
         return jsonify({"status": "Pre-flight check FAILED. Score exceeds threshold."}), 400
 
+    # --- Pillar 4: DBL Link Scanning ---
+    logging.info("[CONTROL PLANE] Running DBL link scan...")
+    with open(email_body_path, 'r') as f:
+        email_body_for_scan = f.read()
+    if is_on_dbl(email_body_for_scan):
+        return jsonify({"status": "Pre-flight check FAILED. Email contains a blocked domain."}), 400
+
     # --- Pillar 3: Direct-to-Send Execution ---
     logging.info("[STANDALONE] Beginning direct-to-send execution...")
 
@@ -130,6 +164,12 @@ def send_campaign():
     with open(email_body_path, 'r') as f:
         email_body = f.read()
 
+    try:
+        with open(attachments_path) as f:
+            attachments = [os.path.join(ROOT_DIR, l.strip()) for l in f]
+    except FileNotFoundError:
+        attachments = []
+
     success_count = 0
     failure_count = 0
     for recipient_email in final_list:
@@ -138,9 +178,12 @@ def send_campaign():
         # Apply branding and tracking for each recipient
         branded_body = apply_branding(email_body, config, send_id, recipient_id)
         
-        recipient_details = {'email': recipient_email} # Worker expects a dict
+        recipient_details = {
+            'email': recipient_email,
+            'id': recipient_id
+        }
 
-        if send_email(recipient_details, sender, subject, branded_body, reply_to, content_type):
+        if send_email(recipient_details, sender, subject, branded_body, reply_to, attachments, content_type):
             success_count += 1
         else:
             failure_count += 1

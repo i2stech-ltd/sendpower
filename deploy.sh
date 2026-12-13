@@ -68,8 +68,13 @@ UNSUB_HTTP_PORT=8080
 # Set to 'false' to disable MTA-STS DNS record creation. Default: true
 ENABLE_MTA_STS=true
 # MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
-# MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
 MTA_STS_MODE=testing
+
+# TLS-RPT (optional, recommended)
+# Set to 'true' to enable TLS reporting (RFC 8460). Default: true
+ENABLE_TLS_RPT=true
+# Email address for receiving TLS reports. Defaults to DMARC_RUA_EMAIL.
+TLS_RPT_EMAIL=""
 
 # Tracking (optional)
 # Set to 'true' to enable open/click tracking. Default: false
@@ -101,6 +106,8 @@ BOUNCE_LISTEN_PORT=$(echo "${BOUNCE_LISTEN_PORT:-}" | sed 's/#.*$//' | xargs)
 UNSUB_HTTP_PORT=$(echo "${UNSUB_HTTP_PORT:-}" | sed 's/#.*$//' | xargs)
 ENABLE_MTA_STS=$(echo "${ENABLE_MTA_STS:-}" | sed 's/#.*$//' | xargs)
 MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)
+ENABLE_TLS_RPT=$(echo "${ENABLE_TLS_RPT:-}" | sed 's/#.*$//' | xargs)
+TLS_RPT_EMAIL=$(echo "${TLS_RPT_EMAIL:-}" | sed 's/#.*$//' | xargs)
 BIMI_LOGO_URL=$(echo "${BIMI_LOGO_URL:-}" | sed 's/#.*$//' | xargs)
 ENABLE_TRACKING=$(echo "${ENABLE_TRACKING:-}" | sed 's/#.*$//' | xargs)
 TRACKING_SUBDOMAIN=$(echo "${TRACKING_SUBDOMAIN:-}" | sed 's/#.*$//' | xargs)
@@ -112,6 +119,8 @@ BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
 UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
 ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
 MTA_STS_MODE="${MTA_STS_MODE:-testing}"
+ENABLE_TLS_RPT="${ENABLE_TLS_RPT:-true}"
+TLS_RPT_EMAIL="${TLS_RPT_EMAIL:-${DMARC_RUA_EMAIL}}"
 ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
 TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
 BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
@@ -119,6 +128,7 @@ BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
 # --- Define DNS Records ---
 SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
 DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
+TLS_RPT_RECORD="v=TLSRPTv1; rua=mailto:${TLS_RPT_EMAIL}"
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
   BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
 fi
@@ -205,6 +215,8 @@ BOUNCE_LISTEN_PORT=${BOUNCE_LISTEN_PORT}
 UNSUB_HTTP_PORT=${UNSUB_HTTP_PORT}
 ENABLE_MTA_STS=${ENABLE_MTA_STS}
 MTA_STS_MODE=${MTA_STS_MODE}
+ENABLE_TLS_RPT=${ENABLE_TLS_RPT}
+TLS_RPT_EMAIL=${TLS_RPT_EMAIL}
 ENABLE_TRACKING=${ENABLE_TRACKING}
 TRACKING_SUBDOMAIN=${TRACKING_SUBDOMAIN}
 BIMI_LOGO_URL=${BIMI_LOGO_URL}
@@ -373,6 +385,9 @@ if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
 printf "| %-16s | %-30s | %-52s |\n" "TXT (MTA-STS)" "_mta-sts.${SEND_DOMAIN}" "'v=STSv1; id=$(date +%s)'"
 printf "| %-16s | %-30s | %-52s |\n" "CNAME (MTA-STS)" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
 fi
+if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
+printf "| %-16s | %-30s | %-52s |\n" "TXT (TLS-RPT)" "_smtp._tls.${SEND_DOMAIN}" "'${TLS_RPT_RECORD}'"
+fi
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
 printf "| %-16s | %-30s | %-52s |\n" "TXT (BIMI)" "default._bimi.${SEND_DOMAIN}" "'${BIMI_RECORD}'"
 fi
@@ -451,6 +466,9 @@ if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
   check_record "TXT" "_mta-sts.${SEND_DOMAIN}" "v=STSv1"
   check_record "CNAME" "mta-sts.${SEND_DOMAIN}" "${MAIL_HOST}"
 fi
+if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
+  check_record "TXT" "_smtp._tls.${SEND_DOMAIN}" "v=TLSRPTv1"
+fi
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
   check_record "TXT" "default._bimi.${SEND_DOMAIN}" "v=BIMI1"
 fi
@@ -482,6 +500,17 @@ mode: ${MTA_STS_MODE}
 mx: ${MAIL_HOST}
 max_age: ${MTA_STS_MAX_AGE}
 EOF
+
+# Copy BIMI logo to web root if enabled and present
+if [[ -n "${BIMI_LOGO_URL}" ]]; then
+  if [[ -f ./bimi_logo.svg ]]; then
+    BIMI_FILENAME=$(basename "${BIMI_LOGO_URL}")
+    echo -e "${C_CYAN}${E_INFO} Copying local 'bimi_logo.svg' to web root as '${BIMI_FILENAME}'...${C_RESET}"
+    cp ./bimi_logo.svg "/var/www/html/${BIMI_FILENAME}"
+  else
+    echo -e "${C_YELLOW}${E_WARN} BIMI is enabled (BIMI_LOGO_URL is set), but 'bimi_logo.svg' was not found in the script directory. Skipping copy.${C_RESET}"
+  fi
+fi
 
 # Basic nginx site for mail host (unsubscribe proxy) and mta-sts host (policy)
 cat > /etc/nginx/sites-available/turnkey-mailer <<EOF
