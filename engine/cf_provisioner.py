@@ -91,8 +91,10 @@ class CloudflareManager:
             "content": content,
             "ttl": ttl,
         }
+        # Mail-related records must not be proxied. This script only handles mail records,
+        # so we explicitly disable proxying for record types that support it.
         if record_type in ['A', 'AAAA', 'CNAME']:
-             data['proxied'] = proxied
+             data['proxied'] = False
 
         try:
             if existing_record:

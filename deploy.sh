@@ -6,6 +6,7 @@ C_GREEN="\033[1;32m"
 C_RED="\033[1;31m"
 C_YELLOW="\033[1;33m"
 C_CYAN="\033[1;36m"
+C_LOCK="\033[1;34m"
 C_RESET="\033[0m"
 C_WHITE="\033[1;37m"
 
@@ -443,22 +444,23 @@ check_record() {
     fi
 
     local result
-    result=$(dig +short @8.8.8.8 "$host" "$query_type" | tr -d '"' | tr ' ' '\n' | sort | tr '\n' ' ')
+    result=$(dig +short @8.8.8.8 "$host" "$query_type" | sed 's/\.$//' | tr '"' ' ')
 
     if [[ -z "$result" ]]; then
         echo -e "${C_RED}NOT FOUND${C_RESET}"
         return
     fi
 
-    # Normalize expected value for comparison
-    local normalized_expected=$(echo "$expected_value" | tr -d '"' | tr ' ' '\n' | sort | tr '\n' ' ')
+    # Normalize both expected and actual values for comparison
+    local normalized_expected=$(echo "$expected_value" | tr ' ' '\n' | sed 's/\.$//' | sort | tr -d '"' | xargs)
+    local normalized_result=$(echo "$result" | tr ' ' '\n' | sed 's/\.$//' | sort | tr -d '"' | xargs)
 
-    if [[ "$result" == *"$normalized_expected"* ]]; then
+    if [[ "$normalized_result" == *"$normalized_expected"* ]]; then
         echo -e "${C_GREEN}OK${C_RESET}"
     else
         echo -e "${C_RED}FAIL${C_RESET}"
-        echo "    Expected: ${normalized_expected}"
-        echo "    Found:    ${result}"
+        echo "    Expected (normalized): ${normalized_expected}"
+        echo "    Found    (normalized): ${normalized_result}"
     fi
 }
 
