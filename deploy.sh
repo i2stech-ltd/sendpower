@@ -60,14 +60,17 @@ set -a
 source ./config.env
 set +a
 
-ROOT_DOMAIN="${ROOT_DOMAIN:-}"
-SENDING_SUBDOMAIN="${SENDING_SUBDOMAIN:-}"
-CF_API_TOKEN="${CF_API_TOKEN:-}"
-CF_ZONE_ID="${CF_ZONE_ID:-}"
-DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
-MAX_CONCURRENCY_PER_MX="${MAX_CONCURRENCY_PER_MX:-2}"
-BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
-UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
+# Sanitize all config variables to remove trailing inline comments and whitespace
+ROOT_DOMAIN=$(echo "${ROOT_DOMAIN:-}" | sed 's/#.*$//' | xargs)
+SENDING_SUBDOMAIN=$(echo "${SENDING_SUBDOMAIN:-}" | sed 's/#.*$//' | xargs)
+CF_API_TOKEN=$(echo "${CF_API_TOKEN:-}" | sed 's/#.*$//' | xargs)
+CF_ZONE_ID=$(echo "${CF_ZONE_ID:-}" | sed 's/#.*$//' | xargs)
+DMARC_RUA_EMAIL=$(echo "${DMARC_RUA_EMAIL:-}" | sed 's/#.*$//' | xargs)
+MAX_CONCURRENCY_PER_MX=$(echo "${MAX_CONCURRENCY_PER_MX:-}" | sed 's/#.*$//' | xargs)
+BOUNCE_LISTEN_PORT=$(echo "${BOUNCE_LISTEN_PORT:-}" | sed 's/#.*$//' | xargs)
+UNSUB_HTTP_PORT=$(echo "${UNSUB_HTTP_PORT:-}" | sed 's/#.*$//' | xargs)
+ENABLE_MTA_STS=$(echo "${ENABLE_MTA_STS:-}" | sed 's/#.*$//' | xargs)
+MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)"
 
 if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
   echo "[ERROR] Set ROOT_DOMAIN in config.env"
@@ -138,6 +141,10 @@ id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/t
 mkdir -p /opt/turnkey-mailer
 # Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
 rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a "$SCRIPT_DIR/." /opt/turnkey-mailer/
+# Sanitize the deployed config file to remove comments and trailing whitespace
+if [ -f /opt/turnkey-mailer/config.env ]; then
+    sed -i -e 's/#.*$//' -e 's/[[:space:]]*$//' /opt/turnkey-mailer/config.env
+fi
 mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
 chown -R mailer:mailer /opt/turnkey-mailer
 chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
