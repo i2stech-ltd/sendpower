@@ -8,6 +8,7 @@ import os
 import logging
 from colorama import init, Fore, Style
 from sender_worker import send_email # Import the new sending function
+from branding import apply_branding
 
 app = Flask(__name__)
 
@@ -119,8 +120,14 @@ def send_campaign():
     # --- Pillar 3: Direct-to-Send Execution ---
     logging.info("[STANDALONE] Beginning direct-to-send execution...")
 
+    config = {
+        'ROOT_DOMAIN': root_domain,
+        'SENDER_DOMAIN': sender_domain,
+        'TRACKING_SUBDOMAIN': os.getenv('TRACKING_SUBDOMAIN', 'track'),
+        'ENABLE_TRACKING': os.getenv('ENABLE_TRACKING', 'false')
+    }
+    send_id = f"send_{int(time.time())}"
 
-    
     # Determine content type from file extension
     content_type = 'html' if email_body_path.endswith('.html') else 'plain'
 
@@ -129,8 +136,15 @@ def send_campaign():
 
     success_count = 0
     failure_count = 0
-    for recipient in final_list:
-        if send_email(recipient, sender, subject, email_body, reply_to, content_type):
+    for recipient_email in final_list:
+        # Create a unique recipient ID for tracking purposes
+        recipient_id = base64.urlsafe_b64encode(recipient_email.encode()).decode()
+        # Apply branding and tracking for each recipient
+        branded_body = apply_branding(email_body, config, send_id, recipient_id)
+        
+        recipient_details = {'email': recipient_email} # Worker expects a dict
+
+        if send_email(recipient_details, sender, subject, branded_body, reply_to, content_type):
             success_count += 1
         else:
             failure_count += 1

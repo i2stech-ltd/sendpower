@@ -482,8 +482,34 @@ if ! nginx -t; then
     echo "[WARN] Nginx config test failed. Certbot may fail."
 fi
 
+# Add tracking server block if enabled
+if [[ "${ENABLE_TRACKING}" == "true" ]]; then
+  TRACKING_HOST="${TRACKING_SUBDOMAIN}.${ROOT_DOMAIN}"
+  cat >> /etc/nginx/sites-available/turnkey-mailer <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${TRACKING_HOST};
+    location / {
+        proxy_pass http://unix:/opt/turnkey-mailer/tracker.sock;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+}
+EOF
+fi
+
 # Certbot (HTTP-01). MTA-STS cert is best-effort; it needs DNS propagation.
 if command -v certbot >/dev/null 2>&1; then
+  CERTBOT_DOMAINS="-d ${MAIL_HOST}"
+  if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
+    CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${MTA_STS_HOST}"
+  fi
+  if [[ "${ENABLE_TRACKING}" == "true" ]]; then
+    CERTBOT_DOMAINS="${CERTBOT_DOMAINS} -d ${TRACKING_HOST}"
+  fi
+
   echo -e "${C_CYAN}${E_INFO} Checking DNS propagation for ${MAIL_HOST}...${C_RESET}"
   MAX_RETRIES=10
   RETRY_COUNT=0
@@ -604,6 +630,54 @@ EOF
 systemctl daemon-reload
 systemctl enable turnkey-unsub.service >/dev/null 2>&1 || true
 systemctl restart turnkey-unsub.service || true
+
+# Tracking endpoint service (optional)
+if [[ "${ENABLE_TRACKING:-false}" == "true" ]]; then
+cat > /etc/systemd/system/turnkey-tracker.service <<EOF
+[Unit]
+Description=Turnkey Mailer Tracking Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/turnkey-mailer
+Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
+ExecStart=/opt/turnkey-mailer/venv/bin/gunicorn --workers 3 --bind unix:/opt/turnkey-mailer/tracker.sock -m 007 engine.tracker:app
+Restart=always
+RestartSec=2
+User=mailer
+Group=mailer
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl enable turnkey-tracker.service >/dev/null 2>&1 || true
+  systemctl restart turnkey-tracker.service || true
+fi
+
+# Tracking endpoint service (optional)
+if [[ "${ENABLE_TRACKING:-false}" == "true" ]]; then
+cat > /etc/systemd/system/turnkey-tracker.service <<EOF
+[Unit]
+Description=Turnkey Mailer Tracking Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/turnkey-mailer
+Environment=TURNKEY_CONFIG=/opt/turnkey-mailer/config.env
+ExecStart=/opt/turnkey-mailer/venv/bin/gunicorn --workers 3 --bind unix:/opt/turnkey-mailer/tracker.sock -m 007 engine.tracker:app
+Restart=always
+RestartSec=2
+User=mailer
+Group=mailer
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl enable turnkey-tracker.service >/dev/null 2>&1 || true
+  systemctl restart turnkey-tracker.service || true
+fi
 
 echo -e "\n${C_BLUE}${E_LOCK} [9/9] Firewall (UFW) basic rules ${C_RESET}"
 if command -v ufw >/dev/null 2>&1; then
