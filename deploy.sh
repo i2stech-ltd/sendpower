@@ -125,6 +125,16 @@ ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
 TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
 BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
 
+# --- Define derived variables ---
+if [[ -n "$SENDING_SUBDOMAIN" ]]; then
+  SEND_DOMAIN="${SENDING_SUBDOMAIN}.${ROOT_DOMAIN}"
+else
+  SEND_DOMAIN="${ROOT_DOMAIN}"
+fi
+MAIL_HOST="mail.${SEND_DOMAIN}"
+BOUNCE_DOMAIN="bounces.${SEND_DOMAIN}"
+SENDER_USER="${SENDER_USER:-hello}"
+
 # --- Define DNS Records ---
 SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
 DMARC_RECORD="v=DMARC1; p=quarantine; rua=mailto:${DMARC_RUA_EMAIL}; ruf=mailto:${DMARC_RUA_EMAIL}; fo=1"
@@ -145,15 +155,6 @@ if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "your_zone_id" ]]; then
   echo "[ERROR] Set CF_ZONE_ID in config.env"
   exit 1
 fi
-
-if [[ -n "$SENDING_SUBDOMAIN" ]]; then
-  SEND_DOMAIN="${SENDING_SUBDOMAIN}.${ROOT_DOMAIN}"
-else
-  SEND_DOMAIN="${ROOT_DOMAIN}"
-fi
-MAIL_HOST="mail.${SEND_DOMAIN}"
-BOUNCE_DOMAIN="bounces.${SEND_DOMAIN}"
-SENDER_USER="${SENDER_USER:-hello}"
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   echo "[ERROR] Run as root: sudo ./deploy.sh"
