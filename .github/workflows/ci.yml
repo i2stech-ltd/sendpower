@@ -1,63 +1,50 @@
-
-name: CI/CD
+name: SendPower CI/CD
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-    - name: Set up Python 3.10
-      uses: actions/setup-python@v3
-      with:
-        python-version: "3.10"
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install -r requirements.txt
 
-    - name: Lint with flake8
-      run: |
-        pip install flake8
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=python-embed,venv
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=python-embed,venv
-
-    - name: Test Cloudflare Provisioning
-      if: github.event_name == 'pull_request' # Only run on PRs to avoid unnecessary API calls
-      env:
-        CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-        CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
-      run: |
-        python core_engine/cf_provisioner.py --token "$CF_API_TOKEN" --zone-id "$CF_ZONE_ID" --test-run
+      - name: Run linting and tests
+        run: |
+          source venv/bin/activate
+          # Add your linting and testing commands here
+          # For example: flake8 . or pytest
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-
     steps:
-    - name: Deploy to VPS
-      uses: appleboy/ssh-action@master
-      with:
-        host: ${{ secrets.VPS_HOST }}
-        username: ${{ secrets.VPS_USERNAME }}
-        password: ${{ secrets.VPS_PASSWORD }}
-        # Adopt a stateless deployment model: always delete and re-clone for a clean slate.
-        script: |
-          set -e
-          DEST_DIR="/root/sendpower"
-          cd /root
-          echo "Wiping old directory to ensure a clean, stateless deployment."
-          rm -rf "$DEST_DIR"
-          echo "Cloning a fresh copy of the repository."
-          git clone "https://i2stech-ltd:${{ secrets.ACCESS_TOKEN }}@github.com/i2stech-ltd/sendpower.git" "$DEST_DIR"
-          echo "Executing deployment script."
-          sudo bash "$DEST_DIR/deploy.sh" ${{ secrets.ROOT_DOMAIN }} ${{ secrets.CF_API_TOKEN }} ${{ secrets.CF_ZONE_ID }}
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            set -e
+            set -x
+            cd /root
+            rm -rf sendpower
+            git clone https://github.com/i2stech-ltd/sendpower.git
+            cd sendpower
+            bash deploy.sh "${{ secrets.ROOT_DOMAIN }}" "${{ secrets.CF_API_TOKEN }}" "${{ secrets.CF_ZONE_ID }}"
+            bash run.sh

@@ -22,9 +22,7 @@ trap 'echo "[ERROR] An error occurred on line $LINENO. Aborting deployment." >&2
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# --- Clean Slate ---
-echo "[INFO] Ensuring a clean deployment environment..."
-rm -rf /opt/turnkey-mailer
+
 
 # --- Configuration Loading ---
 
