@@ -10,7 +10,7 @@ if [ -n "$1" ]; then
     # If config.env exists, update it. Otherwise, this value will be used to create it.
     if [ -f "config.env" ]; then
         # Use sed to replace the ROOT_DOMAIN value, being careful to handle different OS sed syntax.
-        sed -i.bak "s/^ROOT_DOMAIN=.*/ROOT_DOMAIN=\"${NEW_ROOT_DOMAIN}\"_DOMAIN/" config.env
+        sed -i.bak "s/^ROOT_DOMAIN=.*/ROOT_DOMAIN=\"${NEW_ROOT_DOMAIN}\""/" config.env
     fi
     # Export it to be used in the current script session
     export ROOT_DOMAIN=${NEW_ROOT_DOMAIN}
