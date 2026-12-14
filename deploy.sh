@@ -19,6 +19,9 @@ fi
 # Exit immediately if a command exits with a non-zero status.
 set -e
 
+# Print every command being executed to the terminal.
+set -x
+
 # Source the configuration file
 if [ -f "config.env" ]; then
     source "config.env"
