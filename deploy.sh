@@ -386,15 +386,15 @@ postmap /etc/postfix/virtual_aliases
 
 # Pipe alias in /etc/aliases (local delivery target)
 if ! grep -q '^turnkey-bounce:' /etc/aliases 2>/dev/null; then
-  echo 'turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/bounce_handler.py"' >> /etc/aliases
+  echo 'turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/bounce_handler.py"' >> /etc/aliases
 else
-  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/bounce_handler.py"#' /etc/aliases
+  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/bounce_handler.py"#' /etc/aliases
 fi
 newaliases || true
 
 # Ensure handler is readable/executable
-chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
-chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
+chmod 755 /opt/turnkey-mailer/core_engine/bounce_handler.py || true
+chmod 755 /opt/turnkey-mailer/core_engine/cf_provisioner.py /opt/turnkey-mailer/core_engine/sender_worker.py /opt/turnkey-mailer/core_engine/unsubscribe_server.py || true
 
 echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
 if [ ! -d "/opt/turnkey-mailer/venv" ]; then
@@ -455,7 +455,7 @@ if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" 
     echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
     exit 1
 fi
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
