@@ -377,7 +377,7 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
-echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision# Run Cloudflare provisioner"
+echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision DNS Records ${C_RESET}"
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
 
 # --- Display DNS Records ---
@@ -424,7 +424,13 @@ printf "+------------------+--------------------------------+-------------------
 
 # Run Cloudflare provisioner
 echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET}"
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --config /opt/turnkey-mailer/config.env
+# The script already validates CF_API_TOKEN and CF_ZONE_ID at startup.
+# This check is redundant but added to align with the instruction's intent.
+if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" || -z "${CF_ZONE_ID}" || "${CF_ZONE_ID}" == "your_zone_id" ]]; then
+    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
+    exit 1
+fi
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
