@@ -2,3 +2,4 @@ beautifulsoup4
 colorama
 Flask
 requests
+gunicorn

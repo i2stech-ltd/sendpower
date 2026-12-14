@@ -177,6 +177,20 @@ echo -e "\n${C_BLUE}${E_COG} [2.5/9] Configure and start SpamAssassin ${C_RESET}
 systemctl enable spamd
 # Start the spamd service immediately
 systemctl start spamd
+# Add a small delay to allow the service to start
+sleep 2
+# Check the status to be sure
+echo "[INFO] Checking SpamAssassin service status..."
+systemctl status spamd --no-pager || true
+# Display the latest logs from spamd
+echo "[INFO] Displaying latest SpamAssassin logs..."
+journalctl -u spamd -n 50 --no-pager || true
+# Restart spamd to apply any changes
+echo "[INFO] Restarting SpamAssassin service..."
+systemctl restart spamd
+sleep 2
+echo "[INFO] Final SpamAssassin service status check..."
+systemctl status spamd --no-pager || true
 # Optional: Check the status to be sure
 systemctl status spamd --no-pager || true() {
   local packages_to_install=()
