@@ -18,11 +18,40 @@ set -x
 # Trap errors and print a message before exiting.
 trap 'echo "[ERROR] An error occurred on line $LINENO. Aborting deployment." >&2' ERR
 
+# --- Function Definitions ---
+
+# Function to check if a command exists
+command_exists() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+# Function to check for and install dependencies
+check_and_install_dependencies() {
+  local packages_to_install=()
+  local required_packages=(
+    "ca-certificates" "curl" "dnsutils" "git" "jq" "python3" "python3-venv" "python3-pip"
+    "postfix" "opendkim" "opendkim-tools" "mailutils" "certbot" "python3-certbot-nginx"
+    "ufw" "rsyslog" "fail2ban" "nginx"
+  )
+
+  for pkg in "${required_packages[@]}"; do
+    if ! command_exists "$pkg"; then
+      packages_to_install+=("$pkg")
+    fi
+  done
+
+  if [ ${#packages_to_install[@]} -ne 0 ]; then
+    echo "[INFO] The following packages will be installed: ${packages_to_install[*]}"
+    apt-get update -y
+    apt-get install -y --no-install-recommends "${packages_to_install[@]}"
+  else
+    echo "[INFO] All required packages are already installed."
+  fi
+}
+
 # --- Force script to run from its own directory ---
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
-
-
 
 # --- Configuration Loading ---
 
@@ -161,13 +190,6 @@ else
 fi
 
 echo -e "\n${C_BLUE}${E_WRENCH} [2/9] Install packages ${C_RESET}"
-
-# Function to check if a command exists
-command_exists() {
-  command -v "$1" >/dev/null 2>&1
-}
-
-# Function to check for and install dependencies
 check_and_install_dependencies
 
 echo -e "\n${C_BLUE}${E_COG} [2.5/9] Configure and start SpamAssassin ${C_RESET}"
@@ -189,31 +211,6 @@ systemctl restart spamd
 sleep 2
 echo "[INFO] Final SpamAssassin service status check..."
 systemctl status spamd --no-pager || true
-# Optional: Check the status to be sure
-systemctl status spamd --no-pager || true() {
-  local packages_to_install=()
-  local required_packages=(
-    "ca-certificates" "curl" "dnsutils" "git" "jq" "python3" "python3-venv" "python3-pip"
-    "postfix" "opendkim" "opendkim-tools" "mailutils" "certbot" "python3-certbot-nginx"
-    "ufw" "rsyslog" "fail2ban" "nginx"
-  )
-
-  for pkg in "${required_packages[@]}"; do
-    if ! command_exists "$pkg"; then
-      packages_to_install+=("$pkg")
-    fi
-  done
-
-  if [ ${#packages_to_install[@]} -ne 0 ]; then
-    echo "[INFO] The following packages will be installed: ${packages_to_install[*]}"
-    apt-get update -y
-    apt-get install -y --no-install-recommends "${packages_to_install[@]}"
-  else
-    echo "[INFO] All required packages are already installed."
-  fi
-}
-
-check_and_install_dependencies
 
 echo -e "\n${C_BLUE}${E_COG} [3/9] Create runtime user/dirs ${C_RESET}"
 mkdir -p "$SCRIPT_DIR/data" "$SCRIPT_DIR/logs" "$SCRIPT_DIR/templates"
