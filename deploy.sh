@@ -2,35 +2,112 @@
 
 # Sendpower - Turnkey Mail Server Deployment Script
 
-# --- Argument Handling ---
-if [ -z "$1" ] || [ -z "$2" ] || [ -z "$3" ]; then
-    echo "Usage: $0 <ROOT_DOMAIN> <CF_API_TOKEN> <CF_ZONE_ID>"
-    exit 1
-fi
-
-ROOT_DOMAIN=$1
-CF_API_TOKEN=$2
-CF_ZONE_ID=$3
+# --- Configuration & Argument Handling ---
+# This script supports two modes of configuration:
+# 1. CI/CD (Automated): Pass ROOT_DOMAIN, CF_API_TOKEN, and CF_ZONE_ID as arguments.
+#    ./deploy.sh "example.com" "api-token" "zone-id"
+# 2. Manual Execution: Create a `config.env` file in the same directory and populate the values there.
+#
+# Arguments will ALWAYS override values from config.env.
 
 # Exit immediately if a command exits with a non-zero status.
 set -e
-
-# Print every command being executed to the terminal.
+# Print every command being executed to the terminal for debugging.
 set -x
 
 # Trap errors and print a message before exiting.
-trap 'echo "[ERROR] An error occurred. Aborting deployment." >&2' ERR
+trap 'echo "[ERROR] An error occurred on line $LINENO. Aborting deployment." >&2' ERR
 
 # --- Force script to run from its own directory ---
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# --- Clean Slate --- 
+# --- Clean Slate ---
 echo "[INFO] Ensuring a clean deployment environment..."
 rm -rf /opt/turnkey-mailer
 
-# --- Define derived variables ---
-SENDING_SUBDOMAIN="m1" # Or any other default you prefer
+# --- Configuration Loading ---
+
+# 1. Load from config.env if it exists
+if [ -f "config.env" ]; then
+    echo "[INFO] Loading configuration from config.env file."
+    set -a
+    source "config.env"
+    set +a
+fi
+
+# 2. Override with command-line arguments if they are provided
+if [ -n "$1" ]; then
+    echo "[INFO] Overriding ROOT_DOMAIN with provided argument."
+    ROOT_DOMAIN=$1
+fi
+if [ -n "$2" ]; then
+    echo "[INFO] Overriding CF_API_TOKEN with provided argument."
+    CF_API_TOKEN=$2
+fi
+if [ -n "$3" ]; then
+    echo "[INFO] Overriding CF_ZONE_ID with provided argument."
+    CF_ZONE_ID=$3
+fi
+
+# 3. Create default config.env if it doesn't exist (for manual setup)
+if [[ ! -f ./config.env && -z "$ROOT_DOMAIN" ]]; then
+  echo "[INFO] config.env not found and no arguments provided. A default config.env will be created."
+  echo "[INFO] Please review and edit config.env with your actual values, then re-run."
+
+  # Create a default config.env file for the user to edit.
+  cat > ./config.env <<'EOL'
+# === Turnkey Mailer Configuration ===
+# Domain Settings
+ROOT_DOMAIN="example.com"
+# e.g., 'm1' for m1.example.com, or leave blank to send from root domain
+SENDING_SUBDOMAIN="m1"
+
+# Cloudflare API Credentials (for DNS provisioning)
+# Scoped token with Zone:Read, DNS:Edit permissions for your root domain zone.
+CF_API_TOKEN="your_scoped_dns_edit_token"
+CF_ZONE_ID="your_zone_id"
+
+# Email Addresses
+# Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
+DMARC_RUA_EMAIL="postmaster@example.com"
+EOL
+  exit 1
+fi
+
+# 4. Validate the final configuration
+if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
+  echo "[ERROR] ROOT_DOMAIN is not set. Please provide it as an argument or set it in config.env."
+  exit 1
+fi
+if [[ -z "$CF_API_TOKEN" || "$CF_API_TOKEN" == "your_scoped_dns_edit_token" ]]; then
+  echo "[ERROR] CF_API_TOKEN is not set. Please provide it as an argument or set it in config.env."
+  exit 1
+fi
+if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "your_zone_id" ]]; then
+  echo "[ERROR] CF_ZONE_ID is not set. Please provide it as an argument or set it in config.env."
+  exit 1
+fi
+
+echo "[SUCCESS] Configuration validated."
+
+# --- Apply Defaults & Define Derived Variables ---
+# Apply defaults for any variables that might not have been in config.env
+SENDING_SUBDOMAIN="${SENDING_SUBDOMAIN:-m1}"
+DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
+MAX_CONCURRENCY_PER_MX="${MAX_CONCURRENCY_PER_MX:-2}"
+BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
+UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
+ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
+MTA_STS_MODE="${MTA_STS_MODE:-testing}"
+ENABLE_TLS_RPT="${ENABLE_TLS_RPT:-true}"
+TLS_RPT_EMAIL="${TLS_RPT_EMAIL:-${DMARC_RUA_EMAIL}}"
+ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
+TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
+BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
+MTA_STS_MAX_AGE="${MTA_STS_MAX_AGE:-604800}"
+
+# Define derived variables
 if [[ -n "$SENDING_SUBDOMAIN" ]]; then
   SEND_DOMAIN="${SENDING_SUBDOMAIN}.${ROOT_DOMAIN}"
 else
@@ -39,18 +116,6 @@ fi
 MAIL_HOST="mail.${SEND_DOMAIN}"
 BOUNCE_DOMAIN="bounces.${SEND_DOMAIN}"
 SENDER_USER="hello"
-DMARC_RUA_EMAIL="postmaster@${ROOT_DOMAIN}"
-MAX_CONCURRENCY_PER_MX="2"
-BOUNCE_LISTEN_PORT="2525"
-UNSUB_HTTP_PORT="8080"
-ENABLE_MTA_STS="true"
-MTA_STS_MODE="testing"
-ENABLE_TLS_RPT="true"
-TLS_RPT_EMAIL="${DMARC_RUA_EMAIL}"
-ENABLE_TRACKING="false"
-TRACKING_SUBDOMAIN="track"
-BIMI_LOGO_URL=""
-MTA_STS_MAX_AGE="604800"
 
 # --- Define DNS Records ---
 SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
