@@ -464,7 +464,16 @@ if [[ -n "${BIMI_LOGO_URL}" ]]; then
 fi
 
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
+fi
 
+echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
+if [ ! -d "/opt/turnkey-mailer/venv" ]; then
+    python3 -m venv /opt/turnkey-mailer/venv
+    echo "Created Python virtual environment."
+fi
+
+/opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+chown -R mailer:mailer /opt/turnkey-mailer/venv
 
 # Run Cloudflare provisioner
 echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET}"
