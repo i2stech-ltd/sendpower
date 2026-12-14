@@ -559,15 +559,20 @@ systemctl stop nginx || true
 echo -e "\n${C_GREEN}${E_ROCKET} Deployment complete. Mail server is active.${C_RESET}"
 
 # --- Step 10: Automated Post-Deployment Verification ---
-echo -e "\n${C_CYAN}${E_MAIL} [10/9] Sending test transmission...${C_RESET}"
+echo -e "\n${C_CYAN}${E_MAIL} [10/9] Sending test transmissions to all recipients...${C_RESET}"
 TEST_SUBJECT="[SENDPOWER] Deployment Successful - Test Transmission"
 TEST_BODY="This is an automated test email to confirm that the Sendpower mail server on ${MAIL_HOST} is operational. Deployment completed successfully on $(date)."
 
-# Use the sender_worker.py to send the email. This is the ultimate integration test.
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/sender_worker.py \
-    --from "test@${SEND_DOMAIN}" \
-    --to "${DMARC_RUA_EMAIL}" \
-    --subject "${TEST_SUBJECT}" \
-    --body "${TEST_BODY}"
+# Loop through the recipients.txt file and send a test email to each recipient.
+while IFS= read -r RECIPIENT; do
+  if [ -n "$RECIPIENT" ]; then
+    echo -e "${C_BLUE}  - Sending to ${RECIPIENT}...${C_RESET}"
+    /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/sender_worker.py \
+        --from "test@${SEND_DOMAIN}" \
+        --to "${RECIPIENT}" \
+        --subject "${TEST_SUBJECT}" \
+        --body "${TEST_BODY}"
+  fi
+done < /opt/turnkey-mailer/recipients.txt
 
-echo -e "${C_GREEN}${E_CHECK} Test transmission dispatched to ${DMARC_RUA_EMAIL}. Please check the inbox.${C_RESET}"
+echo -e "${C_GREEN}${E_CHECK} All test transmissions dispatched. Please check the inboxes.${C_RESET}"
