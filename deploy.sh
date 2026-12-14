@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 
+# --- Self-Updating --- 
+echo "[INFO] Fetching latest version from repository..."
+git pull
+
+# --- Clean Slate --- 
+echo "[INFO] Ensuring a clean deployment environment..."
+rm -rf /opt/turnkey-mailer
+
+
 # Color and emoji definitions
 C_BLUE="\033[1;34m"
 C_GREEN="\033[1;32m"

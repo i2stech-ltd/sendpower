@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# --- Self-Updating --- 
+echo "[INFO] Fetching latest version from repository..."
+git pull
+
 # SendPower - Campaign Trigger
 # This script now acts as a client to the SendPower Control Plane.
 
