@@ -555,3 +555,19 @@ if systemctl is-active --quiet apache2; then
   systemctl stop apache2
 fi
 systemctl stop nginx || true
+
+echo -e "\n${C_GREEN}${E_ROCKET} Deployment complete. Mail server is active.${C_RESET}"
+
+# --- Step 10: Automated Post-Deployment Verification ---
+echo -e "\n${C_CYAN}${E_MAIL} [10/9] Sending test transmission...${C_RESET}"
+TEST_SUBJECT="[SENDPOWER] Deployment Successful - Test Transmission"
+TEST_BODY="This is an automated test email to confirm that the Sendpower mail server on ${MAIL_HOST} is operational. Deployment completed successfully on $(date)."
+
+# Use the sender_worker.py to send the email. This is the ultimate integration test.
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/sender_worker.py \
+    --from "test@${SEND_DOMAIN}" \
+    --to "${DMARC_RUA_EMAIL}" \
+    --subject "${TEST_SUBJECT}" \
+    --body "${TEST_BODY}"
+
+echo -e "${C_GREEN}${E_CHECK} Test transmission dispatched to ${DMARC_RUA_EMAIL}. Please check the inbox.${C_RESET}"
