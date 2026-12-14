@@ -389,7 +389,7 @@ printf "+------------------+--------------------------------+-------------------
 
 # Run Cloudflare provisioner
 echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET}"
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --domain "${ROOT_DOMAIN}"
+"$SCRIPT_DIR/venv/bin/python" "$SCRIPT_DIR/core_engine/cf_provisioner.py" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --domain "${ROOT_DOMAIN}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
