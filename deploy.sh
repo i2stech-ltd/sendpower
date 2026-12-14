@@ -170,7 +170,15 @@ command_exists() {
 }
 
 # Function to check for and install dependencies
-check_and_install_dependencies() {
+check_and_install_dependencies
+
+echo -e "\n${C_BLUE}${E_COG} [2.5/9] Configure and start SpamAssassin ${C_RESET}"
+# Enable the spamd service to run at boot
+systemctl enable spamd
+# Start the spamd service immediately
+systemctl start spamd
+# Optional: Check the status to be sure
+systemctl status spamd --no-pager || true() {
   local packages_to_install=()
   local required_packages=(
     "ca-certificates" "curl" "dnsutils" "git" "jq" "python3" "python3-venv" "python3-pip"
