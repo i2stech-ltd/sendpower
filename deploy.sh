@@ -240,12 +240,7 @@ mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/t
 chown -R mailer:mailer /opt/turnkey-mailer
 chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
 
-echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment ${C_RESET}"
-if [ ! -d "/opt/turnkey-mailer/venv" ]; then
-    python3 -m venv /opt/turnkey-mailer/venv
-    echo "Created Python virtual environment."
-    chown -R mailer:mailer /opt/turnkey-mailer/venv
-fi
+echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision DNS Records ${C_RESET}"
 
 echo -e "\n${C_BLUE}${E_LOCK} [4/9] Configure OpenDKIM keys ${C_RESET}"
 mkdir -p "/etc/opendkim/keys/${SEND_DOMAIN}"
@@ -386,8 +381,14 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/engine/cf_provisioner.py /opt/turnkey-mailer/engine/sender_worker.py /opt/turnkey-mailer/engine/unsubscribe_server.py || true
 
-echo -e "\n${C_BLUE}${E_GLOBE} [6/9] Provision DNS Records ${C_RESET}"
+echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
+if [ ! -d "/opt/turnkey-mailer/venv" ]; then
+    python3 -m venv /opt/turnkey-mailer/venv
+    echo "Created Python virtual environment."
+fi
+
 /opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+chown -R mailer:mailer /opt/turnkey-mailer/venv
 
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"

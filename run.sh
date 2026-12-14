@@ -1,37 +1,36 @@
 #!/bin/bash
-
-# --- Self-Updating --- 
-echo "[INFO] Fetching latest version from repository..."
-git pull
-
 # SendPower - Campaign Trigger
-# This script now acts as a client to the SendPower Control Plane.
+# This script is a client for the deployed SendPower application.
 
 set -e # Exit on any error
 
-# --- Install Dependencies ---
-echo "[INFO] Installing/updating Python dependencies..."
-pip install -r requirements.txt
+# --- Configuration ---
+APP_DIR="/opt/turnkey-mailer"
+VENV_PYTHON="$APP_DIR/venv/bin/python"
 
-# --- Activate Environment & Load Config ---
-
-
-if [ -f "config.env" ]; then
-    source config.env
+# --- Pre-flight Checks ---
+echo "[INFO] Checking for SendPower deployment..."
+if [ ! -d "$APP_DIR" ] || [ ! -f "$VENV_PYTHON" ]; then
+    echo "[ERROR] SendPower is not deployed or the virtual environment is missing."
+    echo "[ERROR] Please run the deploy.sh script from your repository first."
+    exit 1
 fi
 
+# Change to the application directory
+cd $APP_DIR
+
 # --- Display Header ---
-python3 engine/branding.py
+$VENV_PYTHON engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 
 # --- Start Control Plane & Worker in Background ---
 echo "[1/3] Launching SendPower Control Plane..."
-python3 engine/control_plane.py &
+$VENV_PYTHON engine/control_plane.py &
 CONTROL_PLANE_PID=$!
 
 echo "[2/3] Launching SendPower Delivery Worker..."
-python3 engine/sender_worker.py &
+$VENV_PYTHON engine/sender_worker.py &
 SENDER_WORKER_PID=$!
 
 # Give the services a moment to start
@@ -39,9 +38,10 @@ sleep 3
 
 # --- Trigger Campaign via API ---
 echo "[3/3] Triggering campaign via API..."
-curl -X POST http://localhost:5000/send
+curl -s -X POST http://localhost:5000/send
 
 # --- Shutdown ---
+echo "[INFO] Shutting down services..."
 kill $SENDER_WORKER_PID
 kill $CONTROL_PLANE_PID
 echo "[DONE] Sending operation concluded."
