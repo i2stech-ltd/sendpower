@@ -4,20 +4,20 @@
 
 set -e # Exit on any error
 
+# --- Force script to run from its own directory ---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
 # --- Configuration ---
-APP_DIR="/opt/turnkey-mailer"
-VENV_PYTHON="$APP_DIR/venv/bin/python"
+VENV_PYTHON="$SCRIPT_DIR/venv/bin/python"
 
 # --- Pre-flight Checks ---
-echo "[INFO] Checking for SendPower deployment..."
-if [ ! -d "$APP_DIR" ] || [ ! -f "$VENV_PYTHON" ]; then
-    echo "[ERROR] SendPower is not deployed or the virtual environment is missing."
-    echo "[ERROR] Please run the deploy.sh script from your repository first."
+echo "[INFO] Checking for SendPower deployment at $SCRIPT_DIR..."
+if [ ! -f "$VENV_PYTHON" ]; then
+    echo "[ERROR] Python virtual environment not found at $VENV_PYTHON."
+    echo "[ERROR] Please ensure the deployment was successful."
     exit 1
 fi
-
-# Change to the application directory
-cd $APP_DIR
 
 # --- Display Header ---
 $VENV_PYTHON core_engine/branding.py
