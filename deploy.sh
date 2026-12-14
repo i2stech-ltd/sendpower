@@ -2,32 +2,21 @@
 
 # Sendpower - Turnkey Mail Server Deployment Script
 
-# --- Argument Handling for ROOT_DOMAIN ---
-if [ -n "$1" ]; then
-    # If an argument is provided, use it as the ROOT_DOMAIN.
-    # This is crucial for CI/CD automation.
-    NEW_ROOT_DOMAIN=$1
-    echo "[INFO] ROOT_DOMAIN provided as an argument: ${NEW_ROOT_DOMAIN}"
-    
-    # If config.env exists, update it. Otherwise, this value will be used to create it.
-    if [ -f "config.env" ]; then
-        # Use sed to replace the ROOT_DOMAIN value, being careful to handle different OS sed syntax.
-        sed -i.bak "s/^ROOT_DOMAIN=.*/ROOT_DOMAIN=\"${NEW_ROOT_DOMAIN}\""/" config.env
-    fi
-    # Export it to be used in the current script session
-    export ROOT_DOMAIN=${NEW_ROOT_DOMAIN}
+# --- Argument Handling ---
+if [ -z "$1" ] || [ -z "$2" ] || [ -z "$3" ]; then
+    echo "Usage: $0 <ROOT_DOMAIN> <CF_API_TOKEN> <CF_ZONE_ID>"
+    exit 1
 fi
+
+ROOT_DOMAIN=$1
+CF_API_TOKEN=$2
+CF_ZONE_ID=$3
 
 # Exit immediately if a command exits with a non-zero status.
 set -e
 
 # Print every command being executed to the terminal.
 set -x
-
-# Source the configuration file
-if [ -f "config.env" ]; then
-    source "config.env"
-fi
 
 # Trap errors and print a message before exiting.
 trap 'echo "[ERROR] An error occurred. Aborting deployment." >&2' ERR
@@ -36,108 +25,12 @@ trap 'echo "[ERROR] An error occurred. Aborting deployment." >&2' ERR
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# --- Self-Updating ---
-echo "[INFO] Fetching latest version from repository..."
-# git pull
-
 # --- Clean Slate --- 
 echo "[INFO] Ensuring a clean deployment environment..."
 rm -rf /opt/turnkey-mailer
 
-if [[ ! -f ./config.env ]]; then
-  echo "[INFO] config.env not found. A default config.env will be created."
-  echo "[INFO] Please review and edit config.env with your actual values, then re-run." 
-
-  # Create a default config.env file for the user to edit.
-  cat > ./config.env <<'EOL'
-# === Turnkey Mailer Configuration ===
-# Domain Settings
-ROOT_DOMAIN="example.com"
-# e.g., 'm1' for m1.example.com, or leave blank to send from root domain
-SENDING_SUBDOMAIN="m1"
-
-# Cloudflare API Credentials (for DNS provisioning)
-# Scoped token with Zone:Read, DNS:Edit permissions for your root domain zone.
-CF_API_TOKEN="your_scoped_dns_edit_token"
-CF_ZONE_ID="your_zone_id"
-
-# Email Addresses
-# Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
-DMARC_RUA_EMAIL="postmaster@example.com"
-
-# Sending Configuration
-# Max concurrent connections to a single receiving mail server (MX). Default: 2
-MAX_CONCURRENCY_PER_MX=2
-
-# Ports
-# Port for the local bounce handler service. Not exposed publicly. Default: 2525
-BOUNCE_LISTEN_PORT=2525
-# Port for the local unsubscribe HTTP server. Exposed via nginx. Default: 8080
-UNSUB_HTTP_PORT=8080
-
-# MTA-STS (optional, advanced)
-# Set to 'false' to disable MTA-STS DNS record creation. Default: true
-ENABLE_MTA_STS=true
-# MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
-MTA_STS_MODE=testing
-
-# TLS-RPT (optional, recommended)
-# Set to 'true' to enable TLS reporting (RFC 8460). Default: true
-ENABLE_TLS_RPT=true
-# Email address for receiving TLS reports. Defaults to DMARC_RUA_EMAIL.
-TLS_RPT_EMAIL=""
-
-# Tracking (optional)
-# Set to 'true' to enable open/click tracking. Default: false
-ENABLE_TRACKING=false
-# Subdomain for tracking links, e.g., 'track'. Default: track
-TRACKING_SUBDOMAIN="track"
-
-# BIMI (optional, advanced)
-# URL to your square, SVG-formatted logo.
-# BIMI_LOGO_URL="https://example.com/logo.svg"
-EOL
-
-  exit 1
-fi
-
-# shellcheck disable=SC1091
-set -a
-source ./config.env
-set +a
-
-# Sanitize all config variables to remove trailing inline comments and whitespace
-ROOT_DOMAIN=$(echo "${ROOT_DOMAIN:-}" | sed 's/#.*$//' | xargs)
-SENDING_SUBDOMAIN=$(echo "${SENDING_SUBDOMAIN:-}" | sed 's/#.*$//' | xargs)
-CF_API_TOKEN=$(echo "${CF_API_TOKEN:-}" | sed 's/#.*$//' | xargs)
-CF_ZONE_ID=$(echo "${CF_ZONE_ID:-}" | sed 's/#.*$//' | xargs)
-DMARC_RUA_EMAIL=$(echo "${DMARC_RUA_EMAIL:-}" | sed 's/#.*$//' | xargs)
-MAX_CONCURRENCY_PER_MX=$(echo "${MAX_CONCURRENCY_PER_MX:-}" | sed 's/#.*$//' | xargs)
-BOUNCE_LISTEN_PORT=$(echo "${BOUNCE_LISTEN_PORT:-}" | sed 's/#.*$//' | xargs)
-UNSUB_HTTP_PORT=$(echo "${UNSUB_HTTP_PORT:-}" | sed 's/#.*$//' | xargs)
-ENABLE_MTA_STS=$(echo "${ENABLE_MTA_STS:-}" | sed 's/#.*$//' | xargs)
-MTA_STS_MODE=$(echo "${MTA_STS_MODE:-}" | sed 's/#.*$//' | xargs)
-ENABLE_TLS_RPT=$(echo "${ENABLE_TLS_RPT:-}" | sed 's/#.*$//' | xargs)
-TLS_RPT_EMAIL=$(echo "${TLS_RPT_EMAIL:-}" | sed 's/#.*$//' | xargs)
-BIMI_LOGO_URL=$(echo "${BIMI_LOGO_URL:-}" | sed 's/#.*$//' | xargs)
-ENABLE_TRACKING=$(echo "${ENABLE_TRACKING:-}" | sed 's/#.*$//' | xargs)
-TRACKING_SUBDOMAIN=$(echo "${TRACKING_SUBDOMAIN:-}" | sed 's/#.*$//' | xargs)
-
-# Apply defaults after sanitizing
-DMARC_RUA_EMAIL="${DMARC_RUA_EMAIL:-postmaster@${ROOT_DOMAIN}}"
-MAX_CONCURRENCY_PER_MX="${MAX_CONCURRENCY_PER_MX:-2}"
-BOUNCE_LISTEN_PORT="${BOUNCE_LISTEN_PORT:-2525}"
-UNSUB_HTTP_PORT="${UNSUB_HTTP_PORT:-8080}"
-ENABLE_MTA_STS="${ENABLE_MTA_STS:-true}"
-MTA_STS_MODE="${MTA_STS_MODE:-testing}"
-ENABLE_TLS_RPT="${ENABLE_TLS_RPT:-true}"
-TLS_RPT_EMAIL="${TLS_RPT_EMAIL:-${DMARC_RUA_EMAIL}}"
-ENABLE_TRACKING="${ENABLE_TRACKING:-false}"
-TRACKING_SUBDOMAIN="${TRACKING_SUBDOMAIN:-track}"
-BIMI_LOGO_URL="${BIMI_LOGO_URL:-}"
-MTA_STS_MAX_AGE="${MTA_STS_MAX_AGE:-604800}"
-
 # --- Define derived variables ---
+SENDING_SUBDOMAIN="m1" # Or any other default you prefer
 if [[ -n "$SENDING_SUBDOMAIN" ]]; then
   SEND_DOMAIN="${SENDING_SUBDOMAIN}.${ROOT_DOMAIN}"
 else
@@ -145,7 +38,19 @@ else
 fi
 MAIL_HOST="mail.${SEND_DOMAIN}"
 BOUNCE_DOMAIN="bounces.${SEND_DOMAIN}"
-SENDER_USER="${SENDER_USER:-hello}"
+SENDER_USER="hello"
+DMARC_RUA_EMAIL="postmaster@${ROOT_DOMAIN}"
+MAX_CONCURRENCY_PER_MX="2"
+BOUNCE_LISTEN_PORT="2525"
+UNSUB_HTTP_PORT="8080"
+ENABLE_MTA_STS="true"
+MTA_STS_MODE="testing"
+ENABLE_TLS_RPT="true"
+TLS_RPT_EMAIL="${DMARC_RUA_EMAIL}"
+ENABLE_TRACKING="false"
+TRACKING_SUBDOMAIN="track"
+BIMI_LOGO_URL=""
+MTA_STS_MAX_AGE="604800"
 
 # --- Define DNS Records ---
 SPF_RECORD="v=spf1 mx a:${MAIL_HOST} -all"
@@ -156,19 +61,6 @@ TLS_RPT_RECORD="v=TLSRPTv1; rua=mailto:${TLS_RPT_EMAIL}"
 BIMI_RECORD=""
 if [[ -n "${BIMI_LOGO_URL}" ]]; then
   BIMI_RECORD="v=BIMI1; l=${BIMI_LOGO_URL}; a=;"
-fi
-
-if [[ -z "$ROOT_DOMAIN" || "$ROOT_DOMAIN" == "example.com" ]]; then
-  echo "[ERROR] Set ROOT_DOMAIN in config.env"
-  exit 1
-fi
-if [[ -z "$CF_API_TOKEN" || "$CF_API_TOKEN" == "your_scoped_dns_edit_token" ]]; then
-  echo "[ERROR] Set CF_API_TOKEN in config.env"
-  exit 1
-fi
-if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "your_zone_id" ]]; then
-  echo "[ERROR] Set CF_ZONE_ID in config.env"
-  exit 1
 fi
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
@@ -244,24 +136,6 @@ mkdir -p /opt/turnkey-mailer
 # Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
 rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' --exclude 'config.env' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a -R "$SCRIPT_DIR/." /opt/turnkey-mailer/
 
-# Generate a clean, sanitized config.env on the server
-cat > /opt/turnkey-mailer/config.env << EOL
-ROOT_DOMAIN=${ROOT_DOMAIN}
-SENDING_SUBDOMAIN=${SENDING_SUBDOMAIN}
-CF_API_TOKEN=${CF_API_TOKEN}
-CF_ZONE_ID=${CF_ZONE_ID}
-DMARC_RUA_EMAIL=${DMARC_RUA_EMAIL}
-MAX_CONCURRENCY_PER_MX=${MAX_CONCURRENCY_PER_MX}
-BOUNCE_LISTEN_PORT=${BOUNCE_LISTEN_PORT}
-UNSUB_HTTP_PORT=${UNSUB_HTTP_PORT}
-ENABLE_MTA_STS=${ENABLE_MTA_STS}
-MTA_STS_MODE=${MTA_STS_MODE}
-ENABLE_TLS_RPT=${ENABLE_TLS_RPT}
-TLS_RPT_EMAIL=${TLS_RPT_EMAIL}
-ENABLE_TRACKING=${ENABLE_TRACKING}
-TRACKING_SUBDOMAIN=${TRACKING_SUBDOMAIN}
-BIMI_LOGO_URL=${BIMI_LOGO_URL}
-EOL
 mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
 
 echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
@@ -412,15 +286,6 @@ newaliases || true
 chmod 755 /opt/turnkey-mailer/core_engine/bounce_handler.py || true
 chmod 755 /opt/turnkey-mailer/core_engine/cf_provisioner.py /opt/turnkey-mailer/core_engine/sender_worker.py /opt/turnkey-mailer/core_engine/unsubscribe_server.py || true
 
-echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
-if [ ! -d "/opt/turnkey-mailer/venv" ]; then
-    python3 -m venv /opt/turnkey-mailer/venv
-    echo "Created Python virtual environment."
-fi
-
-/opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
-chown -R mailer:mailer /opt/turnkey-mailer/venv
-
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
 
@@ -430,7 +295,7 @@ MX_VAL="10 ${MAIL_HOST}"
 SPF_VAL="${SPF_RECORD}"
 DKIM_VAL="${DKIM_RECORD_VALUE}"
 DMARC_VAL="${DMARC_RECORD}"
-MTA_STS_ID_VAL="v=STSv1; id="$(date +%s)""
+MTA_STS_ID_VAL="v=STSv1; id=$(date +%s)"
 MTA_STS_CNAME_VAL="${MAIL_HOST}"
 TLS_RPT_VAL="${TLS_RPT_RECORD}"
 BIMI_VAL="${BIMI_RECORD}"
@@ -462,26 +327,11 @@ fi
 
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
 
-
-echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
-if [ ! -d "/opt/turnkey-mailer/venv" ]; then
-    python3 -m venv /opt/turnkey-mailer/venv
-    echo "Created Python virtual environment."
-fi
-
-/opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
-chown -R mailer:mailer /opt/turnkey-mailer/venv
-
 # Run Cloudflare provisioner
 echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET}"
-# The script already validates CF_API_TOKEN and CF_ZONE_ID at startup.
-# This check is redundant but added to align with the instruction's intent.
-if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" || -z "${CF_ZONE_ID}" || "${CF_ZONE_ID}" == "your_zone_id" ]]; then
-    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
-    exit 1
-fi
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
-echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... (This may take a moment for propagation)${C_RESET}"
+echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... \(This may take a moment for propagation\)${C_RESET}"
+"
