@@ -206,7 +206,7 @@ rm -f /etc/hosts.tmp.$$ || true
 if timeout 5 bash -c "</dev/tcp/gmail-smtp-in.l.google.com/25" 2>/dev/null; then
   echo "[PASS] Outbound port 25 reachable."
 else
-  echo "[WARN] Outbound port 25 appears blocked. Many VPS providers block it by default."
+  echo "[WARN] Outbound port 25 appears blocked. Many VPS providers block it by default. To fix this, you'll need to contact your provider and request they open the port."
   echo "       Unblock/request port 25 before expecting real delivery."
 fi
 
@@ -482,14 +482,14 @@ echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET
 # The script already validates CF_API_TOKEN and CF_ZONE_ID at startup.
 # This check is redundant but added to align with the instruction's intent.
 if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" || -z "${CF_ZONE_ID}" || "${CF_ZONE_ID}" == "your_zone_id" ]]; then
-    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
+    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials \(CF_API_TOKEN, CF_ZONE_ID\) are not set correctly in config.env.${C_RESET}"
     exit 1
 fi
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
-echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... (This may take a moment for propagation)${C_RESET}"
+echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... \(This may take a moment for propagation\)${C_RESET}"
 sleep 10 # Give records a moment to propagate before checking
 
 check_record() {
