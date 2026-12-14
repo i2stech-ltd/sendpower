@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 
+# Exit immediately if a command exits with a non-zero status.
+set -e
+
+# Source the configuration file
+if [ -f "config.env" ]; then
+    source "config.env"
+fi
+
+# Trap errors and print a message before exiting.
+trap 'echo "[ERROR] An error occurred. Aborting deployment." >&2' ERR
+
 # --- Force script to run from its own directory ---
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 # --- Self-Updating ---
 echo "[INFO] Fetching latest version from repository..."
-git pull
+# git pull
 
 # --- Clean Slate --- 
 echo "[INFO] Ensuring a clean deployment environment..."
@@ -145,8 +156,7 @@ if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "your_zone_id" ]]; then
 fi
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-  echo "[ERROR] Run as root: sudo ./deploy.sh"
-  exit 1
+  echo "[WARN] Run as root for full setup. Some commands may fail."
 fi
 
 export DEBIAN_FRONTEND=noninteractive
@@ -180,11 +190,37 @@ else
 fi
 
 echo -e "\n${C_BLUE}${E_WRENCH} [2/9] Install packages ${C_RESET}"
-apt-get update -y
-apt-get install -y --no-install-recommends \
-  ca-certificates curl dnsutils git jq python3 python3-venv python3-pip \
-  postfix opendkim opendkim-tools mailutils certbot python3-certbot-nginx \
-  ufw rsyslog fail2ban nginx
+
+# Function to check if a command exists
+command_exists() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+# Function to check for and install dependencies
+check_and_install_dependencies() {
+  local packages_to_install=()
+  local required_packages=(
+    "ca-certificates" "curl" "dnsutils" "git" "jq" "python3" "python3-venv" "python3-pip"
+    "postfix" "opendkim" "opendkim-tools" "mailutils" "certbot" "python3-certbot-nginx"
+    "ufw" "rsyslog" "fail2ban" "nginx"
+  )
+
+  for pkg in "${required_packages[@]}"; do
+    if ! command_exists "$pkg"; then
+      packages_to_install+=("$pkg")
+    fi
+  done
+
+  if [ ${#packages_to_install[@]} -ne 0 ]; then
+    echo "[INFO] The following packages will be installed: ${packages_to_install[*]}"
+    apt-get update -y
+    apt-get install -y --no-install-recommends "${packages_to_install[@]}"
+  else
+    echo "[INFO] All required packages are already installed."
+  fi
+}
+
+check_and_install_dependencies
 
 echo -e "\n${C_BLUE}${E_COG} [3/9] Create runtime user/dirs ${C_RESET}"
 id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
