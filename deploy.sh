@@ -1,4 +1,6 @@
-#!/usr/bin/env bash
+#!/bin/bash
+
+# Sendpower - Turnkey Mail Server Deployment Script
 
 # --- Argument Handling for ROOT_DOMAIN ---
 if [ -n "$1" ]; then
