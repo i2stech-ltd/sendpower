@@ -1,3 +1,4 @@
+
 name: CI/CD
 
 on:
@@ -49,4 +50,4 @@ jobs:
         host: ${{ secrets.VPS_HOST }}
         username: ${{ secrets.VPS_USERNAME }}
         password: ${{ secrets.VPS_PASSWORD }}
-        script: cd /root/sendpower && git pull origin main && sudo ./deploy.sh ${{ secrets.ROOT_DOMAIN }}
+        script: git -C /root/sendpower pull origin main && sudo /root/sendpower/deploy.sh ${{ secrets.ROOT_DOMAIN }}
