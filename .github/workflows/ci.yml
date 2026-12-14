@@ -52,4 +52,4 @@ jobs:
         script: |
           cd /root/sendpower
           git pull origin main
-          sudo ./deploy.sh
+          sudo ./deploy.sh ${{ secrets.ROOT_DOMAIN }}

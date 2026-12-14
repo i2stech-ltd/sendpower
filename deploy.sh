@@ -1,5 +1,21 @@
 #!/usr/bin/env bash
 
+# --- Argument Handling for ROOT_DOMAIN ---
+if [ -n "$1" ]; then
+    # If an argument is provided, use it as the ROOT_DOMAIN.
+    # This is crucial for CI/CD automation.
+    NEW_ROOT_DOMAIN=$1
+    echo "[INFO] ROOT_DOMAIN provided as an argument: ${NEW_ROOT_DOMAIN}"
+    
+    # If config.env exists, update it. Otherwise, this value will be used to create it.
+    if [ -f "config.env" ]; then
+        # Use sed to replace the ROOT_DOMAIN value, being careful to handle different OS sed syntax.
+        sed -i.bak "s/^ROOT_DOMAIN=.*/ROOT_DOMAIN=\"${NEW_ROOT_DOMAIN}\"_DOMAIN/" config.env
+    fi
+    # Export it to be used in the current script session
+    export ROOT_DOMAIN=${NEW_ROOT_DOMAIN}
+fi
+
 # Exit immediately if a command exits with a non-zero status.
 set -e
 
