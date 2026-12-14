@@ -4,7 +4,12 @@
 
 set -e # Exit on any error
 
+# --- Install Dependencies ---
+echo "[INFO] Installing/updating Python dependencies..."
+pip install -r requirements.txt
+
 # --- Activate Environment & Load Config ---
+
 
 if [ -f "config.env" ]; then
     source config.env

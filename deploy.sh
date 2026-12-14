@@ -430,7 +430,7 @@ if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" 
     echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
     exit 1
 fi
-/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
+/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
