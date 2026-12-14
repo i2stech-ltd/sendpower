@@ -50,4 +50,22 @@ jobs:
         host: ${{ secrets.VPS_HOST }}
         username: ${{ secrets.VPS_USERNAME }}
         password: ${{ secrets.VPS_PASSWORD }}
-        script: cd /root/sendpower && git pull origin main && sudo /root/sendpower/deploy.sh ${{ secrets.ROOT_DOMAIN }}
+        script: |
+            set -e
+            DEST_DIR="/root/sendpower"
+            # Check if the directory exists and is a git repository
+            if [ -d "$DEST_DIR/.git" ]; then
+              echo "Repository exists. Pulling changes."
+              cd "$DEST_DIR"
+              git pull origin main
+            else
+              echo "Repository not found or is not a git repository. Cloning."
+              # Remove the directory if it exists but isn't a repo, to ensure a clean clone
+              rm -rf "$DEST_DIR"
+              # Use an access token to clone the private repository
+              git clone "https://x-access-token:${{ secrets.ACCESS_TOKEN }}@github.com/i2stech-ltd/sendpower.git" "$DEST_DIR"
+            fi
+
+            echo "Executing deployment script."
+            # Execute the script with sudo
+            sudo "$DEST_DIR/deploy.sh" ${{ secrets.ROOT_DOMAIN }}
