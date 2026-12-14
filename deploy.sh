@@ -198,7 +198,7 @@ hostnamectl set-hostname "${MAIL_HOST}" || true
 echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts.tmp.$$ || true
 # de-dupe hosts entry. Use grep -w for robust, portable whole-word matching.
 if ! grep -q -w "${MAIL_HOST}" /etc/hosts; then
-  echo "${SERVER_IP} ${MAIL_HOST} ${SEND_DOMAIN}" >> /etc/hosts
+  cat /etc/hosts.tmp.$$ >> /etc/hosts
 fi
 rm -f /etc/hosts.tmp.$$ || true
 
