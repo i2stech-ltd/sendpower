@@ -478,7 +478,7 @@ check_record "TXT" "default._domainkey.${SEND_DOMAIN}" "v=DKIM1"
 
 if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
   check_record "TXT" "_mta-sts.${SEND_DOMAIN}" "v=STSv1"
-check_record "A" "mta-sts.${SEND_DOMAIN}" "${SERVER_IP}""${MAIL_HOST}"
+check_record "A" "mta-sts.${SEND_DOMAIN}" "${SERVER_IP}"
 fi
 if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
   check_record "TXT" "_smtp._tls.${SEND_DOMAIN}" "v=TLSRPTv1"
