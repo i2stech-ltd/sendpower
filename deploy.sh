@@ -1,42 +1,16 @@
 #!/usr/bin/env bash
 
-# --- Self-Updating --- 
+# --- Force script to run from its own directory ---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+# --- Self-Updating ---
 echo "[INFO] Fetching latest version from repository..."
 git pull
 
 # --- Clean Slate --- 
 echo "[INFO] Ensuring a clean deployment environment..."
 rm -rf /opt/turnkey-mailer
-
-
-# Color and emoji definitions
-C_BLUE="\033[1;34m"
-C_GREEN="\033[1;32m"
-C_RED="\033[1;31m"
-C_YELLOW="\033[1;33m"
-C_CYAN="\033[1;36m"
-C_LOCK="\033[1;34m"
-C_RESET="\033[0m"
-C_WHITE="\033[1;37m"
-
-E_ROCKET="🚀"
-E_CHECK="✅"
-E_WARN="⚠️"
-E_ERROR="❌"
-E_INFO="ℹ️"
-E_COG="⚙️"
-E_LOCK="🔒"
-E_MAIL="📧"
-E_GLOBE="🌐"
-E_WRENCH="🔧"
-set -euo pipefail
-
-# Turnkey Mailer one-command bootstrapper
-# Usage: sudo ./deploy.sh
-# Idempotent-ish: safe to re-run on a clean/mostly-clean Ubuntu/Debian VPS.
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
 
 if [[ ! -f ./config.env ]]; then
   echo "[INFO] config.env not found. A default config.env will be created."
