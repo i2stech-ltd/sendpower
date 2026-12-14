@@ -196,23 +196,18 @@ check_and_install_dependencies() {
 check_and_install_dependencies
 
 echo -e "\n${C_BLUE}${E_COG} [3/9] Create runtime user/dirs ${C_RESET}"
-id -u mailer >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/turnkey-mailer --shell /usr/sbin/nologin mailer || true
-mkdir -p /opt/turnkey-mailer
-# Copy project files into /opt/turnkey-mailer (operator can run from repo clone)
-rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'venv' --exclude 'config.env' "$SCRIPT_DIR/" /opt/turnkey-mailer/ 2>/dev/null || cp -a -R "$SCRIPT_DIR/." /opt/turnkey-mailer/
-
-mkdir -p /opt/turnkey-mailer/data /opt/turnkey-mailer/logs /opt/turnkey-mailer/templates
+mkdir -p "$SCRIPT_DIR/data" "$SCRIPT_DIR/logs" "$SCRIPT_DIR/templates"
 
 echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
-if [ ! -d "/opt/turnkey-mailer/venv" ]; then
-    python3 -m venv /opt/turnkey-mailer/venv
+if [ ! -d "$SCRIPT_DIR/venv" ]; then
+    python3 -m venv "$SCRIPT_DIR/venv"
     echo "Created Python virtual environment."
 fi
 
-/opt/turnkey-mailer/venv/bin/pip install -r /opt/turnkey-mailer/requirements.txt
+"$SCRIPT_DIR/venv/bin/pip" install -r "$SCRIPT_DIR/requirements.txt"
 
-chown -R mailer:mailer /opt/turnkey-mailer
-chmod 750 /opt/turnkey-mailer/data /opt/turnkey-mailer/logs
+chown -R mailer:mailer "$SCRIPT_DIR"
+chmod 750 "$SCRIPT_DIR/data" "$SCRIPT_DIR/logs"
 mkdir -p "/etc/opendkim/keys/${SEND_DOMAIN}"
 if [[ ! -f "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" ]]; then
   opendkim-genkey -b 2048 -d "${SEND_DOMAIN}" -D "/etc/opendkim/keys/${SEND_DOMAIN}" -s default -v
@@ -341,15 +336,15 @@ postmap /etc/postfix/virtual_aliases
 
 # Pipe alias in /etc/aliases (local delivery target)
 if ! grep -q '^turnkey-bounce:' /etc/aliases 2>/dev/null; then
-  echo 'turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/bounce_handler.py"' >> /etc/aliases
+  echo 'turnkey-bounce: "|/root/sendpower/venv/bin/python /root/sendpower/core_engine/bounce_handler.py"' >> /etc/aliases
 else
-  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/bounce_handler.py"#' /etc/aliases
+  sed -i 's#^turnkey-bounce:.*#turnkey-bounce: "|/root/sendpower/venv/bin/python /root/sendpower/core_engine/bounce_handler.py"#' /etc/aliases
 fi
 newaliases || true
 
 # Ensure handler is readable/executable
-chmod 755 /opt/turnkey-mailer/core_engine/bounce_handler.py || true
-chmod 755 /opt/turnkey-mailer/core_engine/cf_provisioner.py /opt/turnkey-mailer/core_engine/sender_worker.py /opt/turnkey-mailer/core_engine/unsubscribe_server.py || true
+chmod 755 "$SCRIPT_DIR/core_engine/bounce_handler.py" || true
+chmod 755 "$SCRIPT_DIR/core_engine/cf_provisioner.py" "$SCRIPT_DIR/core_engine/sender_worker.py" "$SCRIPT_DIR/core_engine/unsubscribe_server.py" || true
 
 # --- Display DNS Records ---
 echo -e "${C_CYAN}The following DNS records will be configured for ${C_WHITE}${ROOT_DOMAIN}${C_CYAN}:${C_RESET}"
