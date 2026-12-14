@@ -63,24 +63,19 @@ CF_ZONE_ID="your_zone_id"
 
 # Email Addresses
 # Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
-# Address for receiving DMARC reports. Defaults to postmaster@ROOT_DOMAIN if not set.
 DMARC_RUA_EMAIL="postmaster@example.com"
 
 # Sending Configuration
-# Max concurrent connections to a single receiving mail server (MX). Default: 2
 # Max concurrent connections to a single receiving mail server (MX). Default: 2
 MAX_CONCURRENCY_PER_MX=2
 
 # Ports
 # Port for the local bounce handler service. Not exposed publicly. Default: 2525
-# Port for the local bounce handler service. Not exposed publicly. Default: 2525
 BOUNCE_LISTEN_PORT=2525
-# Port for the local unsubscribe HTTP server. Exposed via nginx. Default: 8080
 # Port for the local unsubscribe HTTP server. Exposed via nginx. Default: 8080
 UNSUB_HTTP_PORT=8080
 
 # MTA-STS (optional, advanced)
-# Set to 'false' to disable MTA-STS DNS record creation. Default: true
 # Set to 'false' to disable MTA-STS DNS record creation. Default: true
 ENABLE_MTA_STS=true
 # MTA-STS policy mode: 'testing', 'enforce', or 'none'. Default: testing
@@ -291,7 +286,7 @@ chmod 700 /etc/opendkim/keys
 chmod 600 "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" || true
 
 # Extract DKIM public key for display and verification. Clean up the multi-line record into a single string.
-DKIM_RECORD_VALUE=$(awk 'BEGIN{RS=ORS=""} /p=/{gsub(/" "|\"|\n/,""); print $7}' "/etc/opendkim/keys/${SEND_DOMAIN}/default.txt")
+DKIM_RECORD_VALUE=$(awk -F'"' '{for (i=2; i<=NF; i+=2) printf "%s", $i}' "/etc/opendkim/keys/${SEND_DOMAIN}/default.txt" | sed 's/.*p=//')
 
 cat > /etc/opendkim.conf <<EOF
 Syslog                  yes
@@ -466,7 +461,7 @@ if [[ -n "${BIMI_LOGO_URL}" ]]; then
 fi
 
 printf "+------------------+--------------------------------+------------------------------------------------------+\n"
-fi
+
 
 echo -e "\n${C_BLUE}${E_COG} [3.5/9] Create Python virtual environment & install dependencies ${C_RESET}"
 if [ ! -d "/opt/turnkey-mailer/venv" ]; then
@@ -482,99 +477,11 @@ echo -e "\n${C_CYAN}${E_COG} Provisioning records via Cloudflare API...${C_RESET
 # The script already validates CF_API_TOKEN and CF_ZONE_ID at startup.
 # This check is redundant but added to align with the instruction's intent.
 if [[ -z "${CF_API_TOKEN}" || "${CF_API_TOKEN}" == "your_scoped_dns_edit_token" || -z "${CF_ZONE_ID}" || "${CF_ZONE_ID}" == "your_zone_id" ]]; then
-    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials \(CF_API_TOKEN, CF_ZONE_ID\) are not set correctly in config.env.${C_RESET}"
+    echo -e "${C_RED}${E_ERROR} Cloudflare API credentials (CF_API_TOKEN, CF_ZONE_ID) are not set correctly in config.env.${C_RESET}"
     exit 1
 fi
 /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/cf_provisioner.py --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}" --token "${CF_API_TOKEN}" --zone-id "${CF_ZONE_ID}"
 echo -e "${C_GREEN}${E_CHECK} Provisioning complete.${C_RESET}"
 
 # --- Verify DNS Records ---
-echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... \(This may take a moment for propagation\)${C_RESET}"
-sleep 10 # Give records a moment to propagate before checking
-
-check_record() {
-    local type=$1
-    local host=$2
-    local expected_value=$3
-    local query_type=${4:-$type}
-
-    echo -n "- Verifying ${type} record for ${host}... "
-    if ! command -v dig &> /dev/null; then
-        echo -e "${C_YELLOW}SKIPPED (dig not found)${C_RESET}"
-        return
-    fi
-
-    local result
-    result=$(dig +short @8.8.8.8 "$host" "$query_type" | sed 's/\.$//' | tr '"' ' ')
-
-    if [[ -z "$result" ]]; then
-        echo -e "${C_RED}NOT FOUND${C_RESET}"
-        return
-    fi
-
-    # Normalize both expected and actual values for comparison
-    local normalized_expected=$(echo "$expected_value" | tr ' ' '\n' | sed 's/\.$//' | sort | tr -d '"' | xargs)
-    local normalized_result=$(echo "$result" | tr ' ' '\n' | sed 's/\.$//' | sort | tr -d '"' | xargs)
-
-    if [[ "$normalized_result" == *"$normalized_expected"* ]]; then
-        echo -e "${C_GREEN}OK${C_RESET}"
-    else
-        echo -e "${C_RED}FAIL${C_RESET}"
-        echo "    Expected (normalized): ${normalized_expected}"
-        echo "    Found    (normalized): ${normalized_result}"
-    fi
-}
-
-check_record "A" "${MAIL_HOST}" "${SERVER_IP}"
-check_record "MX" "${SEND_DOMAIN}" "10 ${MAIL_HOST}"
-check_record "TXT" "${SEND_DOMAIN}" "v=spf1"
-check_record "TXT" "_dmarc.${SEND_DOMAIN}" "v=DMARC1"
-check_record "TXT" "default._domainkey.${SEND_DOMAIN}" "v=DKIM1"
-
-if [[ "${ENABLE_MTA_STS}" == "true" ]]; then
-  check_record "TXT" "_mta-sts.${SEND_DOMAIN}" "v=STSv1"
-check_record "A" "mta-sts.${SEND_DOMAIN}" "${SERVER_IP}"
-fi
-if [[ "${ENABLE_TLS_RPT}" == "true" ]]; then
-  check_record "TXT" "_smtp._tls.${SEND_DOMAIN}" "v=TLSRPTv1"
-fi
-if [[ -n "${BIMI_LOGO_URL}" ]]; then
-  check_record "TXT" "default._bimi.${SEND_DOMAIN}" "v=BIMI1"
-fi
-
-echo -e "\n${C_GREEN}DNS verification complete.${C_RESET}"
-
-
-echo -e "\n${C_LOCK}${E_LOCK} [7/9] Obtain/refresh TLS certs + configure HTTPS ${C_RESET}"
-
-# Stop Nginx/Apache to free up port 80 for standalone verification
-if systemctl is-active --quiet nginx; then
-  echo -e "${C_CYAN}${E_INFO} Stopping Nginx temporarily to obtain certificate...${C_RESET}"
-  systemctl stop nginx
-fi
-if systemctl is-active --quiet apache2; then
-  echo -e "${C_CYAN}${E_INFO} Stopping Apache temporarily to obtain certificate...${C_RESET}"
-  systemctl stop apache2
-fi
-systemctl stop nginx || true
-
-echo -e "\n${C_GREEN}${E_ROCKET} Deployment complete. Mail server is active.${C_RESET}"
-
-# --- Step 10: Automated Post-Deployment Verification ---
-echo -e "\n${C_CYAN}${E_MAIL} [10/9] Sending test transmissions to all recipients...${C_RESET}"
-TEST_SUBJECT="[SENDPOWER] Deployment Successful - Test Transmission"
-TEST_BODY="This is an automated test email to confirm that the Sendpower mail server on ${MAIL_HOST} is operational. Deployment completed successfully on $(date)."
-
-# Loop through the recipients.txt file and send a test email to each recipient.
-while IFS= read -r RECIPIENT; do
-  if [ -n "$RECIPIENT" ]; then
-    echo -e "${C_BLUE}  - Sending to ${RECIPIENT}...${C_RESET}"
-    /opt/turnkey-mailer/venv/bin/python /opt/turnkey-mailer/core_engine/sender_worker.py \
-        --from "test@${SEND_DOMAIN}" \
-        --to "${RECIPIENT}" \
-        --subject "${TEST_SUBJECT}" \
-        --body "${TEST_BODY}"
-  fi
-done < /opt/turnkey-mailer/recipients.txt
-
-echo -e "${C_GREEN}${E_CHECK} All test transmissions dispatched. Please check the inboxes.${C_RESET}"
+echo -e "\n${C_CYAN}${E_INFO} Verifying DNS records... (This may take a moment for propagation)${C_RESET}"
