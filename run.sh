@@ -9,8 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 # --- Configuration ---
-VENV_PYTHON="$SCRIPT_DIR/venv/bin/python"
-GUNICORN="$SCRIPT_DIR/venv/bin/gunicorn"
+VENV_ACTIVATOR="$SCRIPT_DIR/venv/bin/activate"
 CONTROL_PLANE_PID_FILE="/tmp/sendpower_control_plane.pid"
 SENDER_WORKER_PID_FILE="/tmp/sendpower_sender_worker.pid"
 
@@ -28,6 +27,11 @@ cleanup() {
         rm -f "$SENDER_WORKER_PID_FILE"
     fi
 
+    # Deactivate virtual environment if it was sourced
+    if type deactivate >/dev/null 2>&1; then
+        deactivate
+    fi
+
     echo "[DONE] Sending operation concluded."
 }
 
@@ -36,23 +40,26 @@ trap cleanup EXIT
 
 # --- Pre-flight Checks ---
 echo "[INFO] Checking for SendPower deployment at $SCRIPT_DIR..."
-if [ ! -f "$VENV_PYTHON" ] || [ ! -f "$GUNICORN" ]; then
-    echo "[ERROR] Python virtual environment or Gunicorn not found."
+if [ ! -f "$VENV_ACTIVATOR" ]; then
+    echo "[ERROR] Python virtual environment not found at $VENV_ACTIVATOR."
     echo "[ERROR] Please ensure the deployment was successful."
     exit 1
 fi
 
+# --- Activate Virtual Environment ---
+source "$VENV_ACTIVATOR"
+
 # --- Display Header ---
-$VENV_PYTHON core_engine/branding.py
+python core_engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 
 # --- Start Control Plane & Worker in Background ---
 echo "[1/3] Launching SendPower Control Plane with Gunicorn..."
-$GUNICORN --bind 0.0.0.0:5000 --pid "$CONTROL_PLANE_PID_FILE" --daemon core_engine.control_plane:app
+gunicorn --bind 0.0.0.0:5000 --pid "$CONTROL_PLANE_PID_FILE" --daemon core_engine.control_plane:app
 
 echo "[2/3] Launching SendPower Delivery Worker..."
-$VENV_PYTHON core_engine/sender_worker.py &
+python core_engine/sender_worker.py &
 echo $! > "$SENDER_WORKER_PID_FILE"
 
 # Give the services a moment to start
