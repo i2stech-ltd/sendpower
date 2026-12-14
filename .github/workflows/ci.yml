@@ -50,4 +50,4 @@ jobs:
         host: ${{ secrets.VPS_HOST }}
         username: ${{ secrets.VPS_USERNAME }}
         password: ${{ secrets.VPS_PASSWORD }}
-        script: git -C /root/sendpower pull origin main && sudo /root/sendpower/deploy.sh ${{ secrets.ROOT_DOMAIN }}
+        script: ls -la /root
