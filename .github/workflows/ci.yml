@@ -70,5 +70,5 @@ jobs:
             sudo chmod +x "$DEST_DIR/deploy.sh"
 
             echo "Executing deployment script."
-            # Execute the script with sudo
-            sudo "$DEST_DIR/deploy.sh" ${{ secrets.ROOT_DOMAIN }}
+            # Execute the script with sudo, explicitly using bash to avoid shell/line-ending issues
+            sudo bash "$DEST_DIR/deploy.sh" ${{ secrets.ROOT_DOMAIN }}
