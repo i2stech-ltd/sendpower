@@ -20,17 +20,17 @@ fi
 cd $APP_DIR
 
 # --- Display Header ---
-$VENV_PYTHON engine/branding.py
+$VENV_PYTHON core_engine/branding.py
 
 echo "[START] Initiating the SendPower Engine..."
 
 # --- Start Control Plane & Worker in Background ---
 echo "[1/3] Launching SendPower Control Plane..."
-$VENV_PYTHON engine/control_plane.py &
+$VENV_PYTHON core_engine/control_plane.py &
 CONTROL_PLANE_PID=$!
 
 echo "[2/3] Launching SendPower Delivery Worker..."
-$VENV_PYTHON engine/sender_worker.py &
+$VENV_PYTHON core_engine/sender_worker.py &
 SENDER_WORKER_PID=$!
 
 # Give the services a moment to start
