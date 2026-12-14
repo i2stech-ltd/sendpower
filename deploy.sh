@@ -291,7 +291,7 @@ chmod 700 /etc/opendkim/keys
 chmod 600 "/etc/opendkim/keys/${SEND_DOMAIN}/default.private" || true
 
 # Extract DKIM public key for display and verification. Clean up the multi-line record into a single string.
-DKIM_RECORD_VALUE=$(tr -d '\n' < "/etc/opendkim/keys/${SEND_DOMAIN}/default.txt" | sed -e 's/.*IN TXT ("//' -e 's/" )//' -e 's/" "//g')
+DKIM_RECORD_VALUE=$(tr -d '\n' < "/etc/opendkim/keys/${SEND_DOMAIN}/default.txt" | sed -e 's/.*IN TXT (\"//' -e 's/\" )//' -e 's/\" \"//g')
 
 cat > /etc/opendkim.conf <<EOF
 Syslog                  yes
