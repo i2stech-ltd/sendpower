@@ -66,6 +66,9 @@ jobs:
               git clone "https://x-access-token:${{ secrets.ACCESS_TOKEN }}@github.com/i2stech-ltd/sendpower.git" "$DEST_DIR"
             fi
 
+            echo "Making deployment script executable."
+            sudo chmod +x "$DEST_DIR/deploy.sh"
+
             echo "Executing deployment script."
             # Execute the script with sudo
             sudo "$DEST_DIR/deploy.sh" ${{ secrets.ROOT_DOMAIN }}
