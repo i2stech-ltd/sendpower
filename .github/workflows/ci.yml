@@ -31,6 +31,9 @@ jobs:
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
-    - name: Run tests
+    - name: Test Cloudflare Provisioning
+      env:
+        CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
       run: |
-        echo "No tests defined yet."
+        python core_engine/cf_provisioner.py --token "$CF_API_TOKEN" --zone-id "$CF_ZONE_ID" --test-run

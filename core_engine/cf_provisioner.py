@@ -168,9 +168,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Cloudflare DNS Provisioner")
     parser.add_argument('--token', required=True, help='Cloudflare API Token')
     parser.add_argument('--zone-id', required=True, help='Cloudflare Zone ID')
+    parser.add_argument('--test-run', action='store_true', help='Run in test mode without making changes.')
     args = parser.parse_args()
-    
+
     manager = CloudflareManager(api_token=args.token, zone_id=args.zone_id)
+
+    if args.test_run:
+        print("\n--- Running in Test Mode ---")
+        try:
+            # A simple, harmless API call to verify credentials and connectivity
+            print("  Attempting to connect to Cloudflare API...")
+            manager.find_record('A', 'a.nonexistent.record.for.testing')
+            print("✅ Test connection to Cloudflare API successful.")
+            print("--- Test Mode Complete ---\n")
+            sys.exit(0)
+        except Exception as e:
+            print(f"❌ Test connection to Cloudflare API failed: {e}")
+            sys.exit(1)
+    
     print("\n--- Cloudflare DNS Provisioner ---\n")
     manager.main()
     print("\n--- DNS Provisioning Complete ---\n")
