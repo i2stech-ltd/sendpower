@@ -1,5 +1,6 @@
-beautifulsoup4
-colorama
-Flask
 requests
+python-dotenv
+spamd_client
 gunicorn
+fastapi
+uvicorn
