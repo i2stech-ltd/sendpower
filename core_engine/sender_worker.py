@@ -1,96 +1,90 @@
-# SendPower - Delivery Plane (Standalone Refactor)
-# This module now provides a direct, callable function for sending email.
-
 import smtplib
 import time
 import logging
-import platform
-import os
-import re
-import traceback
+import argparse
+import csv
+from datetime import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from email.mime.base import MIMEBase
-from email.utils import make_msgid, formatdate
-from email import encoders
 
-# Get the absolute path of the directory containing this script (engine)
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-# Get the project root directory (one level up from 'engine')
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
-ERROR_LOG_PATH = os.path.join(ROOT_DIR, 'error.log')
+# Set up logging
+logging.basicConfig(filename='../error.log', level=logging.ERROR, 
+                    format='%(asctime)s - %(levelname)s - %(message)s')
 
-def send_email(recipient, sender, subject, body, reply_to, attachments=None, content_type='html', dry_run=False):
-    """
-    Sends an email using a direct SMTP connection.
+def main():
+    parser = argparse.ArgumentParser(description='Send personalized emails using a CSV file.')
+    parser.add_argument('--sender-name', required=True)
+    parser.add_argument('--reply-to', required=True)
+    parser.add_argument('--subject', required=True)
+    parser.add_argument('--recipients', required=True, help="Path to the CSV file. Must contain an 'email' column.")
+    parser.add_argument('--body', required=True)
+    args = parser.parse_args()
 
-    Returns:
-        bool: True if the email was sent successfully, False otherwise.
-    """
+    # SMTP Configuration (placeholders)
+    SMTP_HOST = 'smtp.gmail.com'
+    SMTP_PORT = 587
+    SMTP_USERNAME = 'your_email@gmail.com'  # Replace with your email
+    SMTP_PASSWORD = 'your_password'          # Replace with your password
+
+    success_count = 0
+    failure_count = 0
+
     try:
-        logging.info(f"[SENDER] Attempting to send email to: {recipient['email']}")
+        with open(args.recipients, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            recipients_data = list(reader)
+            if not reader.fieldnames or 'email' not in reader.fieldnames:
+                raise ValueError("CSV file must have an 'email' column.")
 
-        if dry_run:
-            logging.warning("[SENDER] DRY RUN: Email sending is simulated.")
-            return True
+        with open(args.body, 'r', encoding='utf-8') as f:
+            body_template = f.read()
 
-        msg = MIMEMultipart('alternative')
-        msg['Subject'] = subject
-        msg['From'] = sender
-        msg['To'] = recipient['email']
-        msg['Reply-To'] = reply_to
-        msg['Date'] = formatdate(localtime=True)
-        msg['Message-ID'] = make_msgid(domain=sender.split('@')[1])
+        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT)
+        server.starttls()
+        server.login(SMTP_USERNAME, SMTP_PASSWORD)
 
-        # Attach the body
-        msg.attach(MIMEText(body, content_type))
+        for record in recipients_data:
+            try:
+                # Prepare variables
+                variables = {**record} # Copy record to a mutable dict
+                variables['date'] = datetime.now().strftime('%Y-%m-%d')
+                variables['time'] = datetime.now().strftime('%H:%M:%S')
 
-        # Handle attachments
-        if attachments:
-            for attachment_path in attachments:
-                if not os.path.exists(attachment_path):
-                    logging.warning(f"[SENDER] Attachment not found: {attachment_path}")
-                    continue
-                try:
-                    with open(attachment_path, 'rb') as attachment_file:
-                        part = MIMEBase('application', 'octet-stream')
-                        part.set_payload(attachment_file.read())
-                    encoders.encode_base64(part)
-                    part.add_header('Content-Disposition', f'attachment; filename="{os.path.basename(attachment_path)}"')
-                    msg.attach(part)
-                except Exception as e:
-                    logging.error(f"[SENDER] Could not attach file {attachment_path}: {e}")
+                # Personalize subject and body
+                personalized_subject = args.subject
+                personalized_body = body_template
+                for key, value in variables.items():
+                    personalized_subject = personalized_subject.replace(f'{{{{{key}}}}}', str(value))
+                    personalized_body = personalized_body.replace(f'{{{{{key}}}}}', str(value))
 
+                msg = MIMEMultipart()
+                msg['From'] = f'{args.sender_name} <{SMTP_USERNAME}>'
+                msg['To'] = record['email']
+                msg['Subject'] = personalized_subject
+                msg.add_header('Reply-To', args.reply_to)
 
-        # SMTP Configuration from environment variables
-        smtp_host = os.getenv('SMTP_HOST', 'localhost')
-        smtp_port = int(os.getenv('SMTP_PORT', 25))
-        smtp_user = os.getenv('SMTP_USER', None)
-        smtp_password = os.getenv('SMTP_PASSWORD', None)
-        smtp_use_tls = os.getenv('SMTP_USE_TLS', 'true').lower() in ['true', '1', 't']
+                msg.attach(MIMEText(personalized_body, 'html'))
 
-        # Send the email
-        with smtplib.SMTP(smtp_host, smtp_port) as server:
-            if smtp_use_tls:
-                server.starttls()
-            if smtp_user and smtp_password:
-                server.login(smtp_user, smtp_password)
-            
-            server.send_message(msg)
-            logging.info(f"[SENDER] Successfully sent email to: {recipient['email']}")
-        
-        return True
+                server.send_message(msg)
+                success_count += 1
+                time.sleep(1)  # Respect rate limits
+            except KeyError as e:
+                logging.error(f"Missing 'email' field for a record in the CSV.")
+                failure_count += 1
+            except Exception as e:
+                logging.error(f"Failed to send to {record.get('email', 'unknown')}: {e}")
+                failure_count += 1
 
+        server.quit()
+
+    except FileNotFoundError as e:
+        logging.error(f"File not found: {e}")
+        failure_count = -1
     except Exception as e:
-        # Log the full error and stack trace
-        error_message = f"Error in send_email to {recipient['email']}: {e}\n"
-        error_message += traceback.format_exc()
-        logging.error(error_message)
-        
-        # Write to a dedicated error log for post-mortem debugging
-        with open(ERROR_LOG_PATH, "a") as f:
-            f.write(f"--- {time.ctime()} ---\n")
-            f.write(error_message)
-            f.write("\n")
-            
-        return False
+        logging.error(f"An unexpected error occurred: {e}")
+        failure_count = -3
+
+    print(f"Success: {success_count}, Failure: {failure_count}")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,136 @@
+body {
+  background-color: #1a1a1a;
+  color: #f0f0f0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  margin: 0;
+}
+
+.App {
+  padding: 2rem;
+}
+
+.main-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  max-width: 1200px;
+  margin: auto;
+}
+
+.card {
+  background-color: #2a2a2a;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.card h2 {
+  margin-top: 0;
+  border-bottom: 1px solid #444;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+  color: #00aaff;
+}
+
+input[type="text"],
+input[type="email"],
+textarea {
+  width: 100%;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid #444;
+  border-radius: 4px;
+  background-color: #333;
+  color: #f0f0f0;
+  font-size: 1rem;
+  box-sizing: border-box;
+}
+
+textarea {
+  height: 200px;
+  resize: vertical;
+}
+
+.custom-file-upload {
+  border: 1px solid #00aaff;
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  cursor: pointer;
+  background-color: #00aaff;
+  color: #1a1a1a;
+  border-radius: 4px;
+  text-align: center;
+  transition: background-color 0.3s;
+}
+
+.custom-file-upload:hover {
+  background-color: #0088cc;
+}
+
+input[type="file"] {
+  display: none;
+}
+
+.launch-button, .log-button {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.2rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.launch-button {
+  background-color: #00aaff;
+  color: #1a1a1a;
+}
+
+.launch-button:disabled {
+  background-color: #555;
+  cursor: not-allowed;
+}
+
+.log-button {
+  background-color: #444;
+  color: #f0f0f0;
+  margin-bottom: 1rem;
+}
+
+.status-message {
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+
+.variables-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.variable-tag {
+  background-color: #4a4a4a;
+  color: #e0e0e0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.9rem;
+}
+
+.status-message.error {
+  color: #ff6b6b;
+}
+
+.log-box {
+  background-color: #1e1e1e;
+  border: 1px solid #444;
+  padding: 1rem;
+  height: 400px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: 'Fira Code', monospace;
+  font-size: 0.9rem;
+  border-radius: 4px;
+}
