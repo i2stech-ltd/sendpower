@@ -103,6 +103,12 @@ input[type="file"] {
   font-weight: bold;
 }
 
+.variables-info {
+  font-size: 0.9rem;
+  color: #b0b0b0;
+  margin-bottom: 1rem;
+}
+
 .variables-list {
   display: flex;
   flex-wrap: wrap;

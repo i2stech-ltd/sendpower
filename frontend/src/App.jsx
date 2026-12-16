@@ -3,6 +3,8 @@ import axios from 'axios';
 import Papa from 'papaparse';
 import './App.css';
 
+const BUILT_IN_VARIABLES = ['date', 'time'];
+
 function App() {
   const [senderName, setSenderName] = useState('');
   const [replyTo, setReplyTo] = useState('');
@@ -11,17 +13,21 @@ function App() {
   const [emailBody, setEmailBody] = useState('');
   const [status, setStatus] = useState('Idle');
   const [log, setLog] = useState('No logs yet. Click "View Latest Errors" to fetch.');
-  const [variables, setVariables] = useState([]);
+  const [variables, setVariables] = useState(BUILT_IN_VARIABLES);
 
   useEffect(() => {
     if (recipientsFile) {
-      Papa.parse(recipientsFile, {
-        header: true,
-        complete: (results) => {
-          const headerVariables = results.meta.fields || [];
-          setVariables(['date', 'time', ...headerVariables]);
-        }
-      });
+      if (recipientsFile.name.endsWith('.csv')) {
+        Papa.parse(recipientsFile, {
+          header: true,
+          complete: (results) => {
+            const headerVariables = results.meta.fields || [];
+            setVariables([...BUILT_IN_VARIABLES, ...headerVariables]);
+          }
+        });
+      } else {
+        setVariables([...BUILT_IN_VARIABLES]);
+      }
     }
   }, [recipientsFile]);
 
@@ -53,7 +59,8 @@ function App() {
         setStatus(`Success: ${response.data.status}`);
       })
       .catch(error => {
-        setStatus(`Error: ${error.message}`);
+        const errorMessage = error.response ? error.response.data.detail : error.message;
+        setStatus(`Error: ${errorMessage}`);
       });
   };
 
@@ -85,9 +92,9 @@ function App() {
           <div className="card">
             <h2>Recipients</h2>
             <label htmlFor="file-upload" className="custom-file-upload">
-              {recipientsFile ? recipientsFile.name : 'Upload recipients.csv'}
+              {recipientsFile ? recipientsFile.name : 'Upload .csv or .txt'}
             </label>
-            <input id="file-upload" type="file" accept=".csv" onChange={handleFileChange} />
+            <input id="file-upload" type="file" accept=".csv,.txt" onChange={handleFileChange} />
           </div>
           <button className="launch-button" onClick={handleSubmit} disabled={status === 'Sending...'}>
             {status === 'Sending...' ? 'Sending...' : 'Launch Campaign'}
@@ -96,6 +103,7 @@ function App() {
         <div className="status-column">
           <div className="card">
             <h2>Available Variables</h2>
+            <p className="variables-info">Use variables like `{{name}}` in your subject or body. Custom variables are available when you upload a .csv file.</p>
             <div className="variables-list">
               {variables.map(v => <span key={v} className="variable-tag">{{v}}</span>)}
             </div>

@@ -1,0 +1,7 @@
+{
+  "sender_name": "Your Company",
+  "reply_to": "support@yourcompany.com",
+  "subject": "A Special Offer for {{name}}",
+  "recipients_file": "path/to/your/recipients.csv",
+  "body_file": "path/to/your/email_template.html"
+}
