@@ -92,13 +92,16 @@ def main():
                 msg.attach(MIMEText(personalized_body, 'html'))
 
                 # Inject email into the local mail transfer agent (e.g., Postfix/Sendmail)
-                p = subprocess.Popen(['/usr/sbin/sendmail', '-t', '-i'], stdin=subprocess.PIPE)
-                p.communicate(input=msg.as_bytes())
-                
+                p = subprocess.Popen(['/usr/sbin/sendmail', '-t', '-i'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                stdout, stderr = p.communicate(input=msg.as_bytes())
+
                 if p.returncode == 0:
+                    print(f"[SUCCESS] Sent to {record.get('email', 'unknown')}")
                     success_count += 1
                 else:
-                    logging.error(f"Sendmail process returned non-zero exit code {p.returncode} for {record.get('email', 'unknown')}")
+                    error_details = stderr.decode().strip()
+                    print(f"[FAILURE] Failed for {record.get('email', 'unknown')}. Reason: {error_details}", file=sys.stderr)
+                    logging.error(f"Sendmail process for {record.get('email', 'unknown')} failed with code {p.returncode}: {error_details}")
                     failure_count += 1
                 
                 time.sleep(1)
