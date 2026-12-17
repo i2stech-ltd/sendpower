@@ -1,78 +1,46 @@
 #!/bin/bash
-# SendPower Professional Deployment Script
-# This script prepares the server and deploys the application as a system service.
+# SendPower SOTA Deployment Script (KumoMTA Edition)
+# This script is designed to be run on a fresh Ubuntu 22.04 LTS server.
 
-set -e # Exit immediately if a command exits with a non-zero status.
-trap 'echo "[ERROR] An error occurred on line $LINENO. Aborting deployment." >&2' ERR
+set -e
 
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-cd "$SCRIPT_DIR"
-
-echo "[INFO] [1/9] Syncing with the latest code from GitHub..."
-git fetch origin main
-git reset --hard origin/main
-echo "[INFO] Code is now up-to-date."
-
-echo "[INFO] [2/9] Checking for config.env..."
-if [[ ! -f ./config.env ]]; then
-    echo "[FATAL] config.env not found. Please create it and fill in your values, then re-run this script."
-    exit 1
+echo "[INFO] [PHASE 1/3] Decommissioning Legacy MTA (Postfix)..."
+if dpkg -l | grep -q postfix; then
+    echo "[INFO] Postfix found. Stopping, disabling, and purging..."
+    sudo systemctl stop postfix
+    sudo systemctl disable postfix
+    sudo apt-get purge -y postfix
+    sudo apt-get autoremove -y
+    echo "[SUCCESS] Postfix has been purged from the system."
+else
+    echo "[INFO] Postfix not found. Skipping."
 fi
 
-echo "[INFO] [3/9] Create runtime directories..."
-mkdir -p "$SCRIPT_DIR/data" "$SCRIPT_DIR/logs" "$SCRIPT_DIR/templates"
+echo "[INFO] [PHASE 2/3] Installing Modern MTA (KumoMTA)..."
+echo "[INFO] [2.1/2.5] Installing prerequisites..."
+sudo apt-get update
+sudo apt-get install -y curl gnupg ca-certificates
 
-echo "[INFO] [4/9] Creating Python virtual environment & installing dependencies..."
-if [ ! -d "$SCRIPT_DIR/venv" ]; then
-    python3 -m venv "$SCRIPT_DIR/venv"
-    echo "Created Python virtual environment."
-fi
-"$SCRIPT_DIR/venv/bin/pip" install -r "$SCRIPT_DIR/requirements.txt"
-echo "Dependencies are installed."
+echo "[INFO] [2.2/2.5] Adding KumoMTA repository GPG key..."
+curl -fsSL https://openrepo.kumomta.com/kumomta-ubuntu-22/public.gpg | sudo gpg --yes --dearmor -o /usr/share/keyrings/kumomta.gpg
+sudo chmod 644 /usr/share/keyrings/kumomta.gpg
 
-echo "[INFO] [5/9] Creating run script..."
-cat > "$SCRIPT_DIR/run.sh" << 'RUN_EOL'
-#!/bin/bash
-cd "$( dirname "${BASH_SOURCE[0]}" )"
-source venv/bin/activate
-echo "[INFO] Starting SendPower application via Uvicorn..."
-exec python3 -m uvicorn core_engine.control_plane:app --host 0.0.0.0 --port 80
-RUN_EOL
-chmod +x "$SCRIPT_DIR/run.sh"
+echo "[INFO] [2.3/2.5] Adding KumoMTA repository to sources..."
+curl -fsSL https://openrepo.kumomta.com/files/kumomta-ubuntu22.list | sudo tee /etc/apt/sources.list.d/kumomta.list > /dev/null
 
-echo "[INFO] [6/9] Creating systemd service file..."
-cat > "$SCRIPT_DIR/sendpower.service" << 'SVC_EOL'
-[Unit]
-Description=SendPower Email Marketing Platform
-After=network.target
+echo "[INFO] [2.4/2.5] Updating package list with new repository..."
+sudo apt-get update
 
-[Service]
-User=root
-Group=root
-WorkingDirectory=/root/sendpower
-ExecStart=/bin/bash /root/sendpower/run.sh
-Restart=always
-RestartSec=5
-StandardOutput=journal
-StandardError=journal
+echo "[INFO] [2.5/2.5] Installing KumoMTA..."
+sudo apt-get install -y kumomta
+echo "[SUCCESS] KumoMTA has been installed."
 
-[Install]
-WantedBy=multi-user.target
-SVC_EOL
+echo "[INFO] [PHASE 3/3] Deploying SendPower Application & SOTA Configuration..."
+echo "[TODO] This phase will involve:"
+echo "[TODO] 1. Syncing the latest application code from GitHub."
+echo "[TODO] 2. Installing Python dependencies."
+echo "[TODO] 3. Deploying custom Lua policy scripts to /opt/kumomta/etc/policy/."
+echo "[TODO] 4. Starting and enabling the KumoMTA service."
 
-echo "[INFO] [7/9] Installing systemd service..."
-# Use cp and then rm to be safer than mv
-cp "$SCRIPT_DIR/sendpower.service" /etc/systemd/system/sendpower.service
-rm "$SCRIPT_DIR/sendpower.service"
-chown root:root /etc/systemd/system/sendpower.service
-chmod 644 /etc/systemd/system/sendpower.service
-
-echo "[INFO] [8/9] Enabling and starting the service..."
-systemctl daemon-reload
-systemctl enable sendpower.service
-systemctl restart sendpower.service
-
-echo "[INFO] [9/9] DEPLOYMENT COMPLETE!"
-echo "SendPower is now running as a background service."
-echo "You can check its status with: systemctl status sendpower"
-echo "You can view its real-time logs with: journalctl -u sendpower -f"
+echo "[COMPLETE] Initial infrastructure migration to KumoMTA is complete."
+echo "[NEXT] Next steps are to implement the Lua policy and update the Python worker."
