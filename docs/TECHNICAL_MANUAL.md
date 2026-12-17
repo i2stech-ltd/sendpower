@@ -70,9 +70,44 @@ The script will then perform all necessary actions automatically.
 
 ### Step 3: Configure DNS
 
-Upon successful completion, the script will display a **DNS Checklist**. This is a critical step. You must log in to your DNS provider (e.g., Cloudflare, GoDaddy, Namecheap) and create the A, PTR, SPF, DMARC, and DKIM records exactly as specified.
+After the core components are installed, the script will proceed to DNS configuration. This is the most critical step for ensuring email deliverability.
 
-**Note on PTR Records:** PTR (or Reverse DNS) records are typically set in the control panel of your VPS provider (e.g., DigitalOcean, Vultr, Linode), not your domain registrar.
+You have two options:
+
+1.  **Automated Configuration (Recommended for Cloudflare users)**
+2.  **Manual Configuration**
+
+#### Automated DNS Configuration with Cloudflare
+
+If your domain's DNS is managed by Cloudflare, the script can automatically create all necessary records for you. This is the fastest and most reliable method.
+
+To use this feature, the script will prompt you:
+
+`Do you want to automatically configure DNS via Cloudflare API? (y/n):`
+
+Enter `y` to proceed.
+
+**You will need two pieces of information from your Cloudflare account:**
+
+1.  **Zone ID:**
+    -   Log in to your Cloudflare dashboard.
+    -   Select your domain.
+    -   On the right-hand side of the "Overview" page, you will find the "Zone ID".
+
+2.  **API Token:**
+    -   From your Cloudflare dashboard, go to "My Profile" > "API Tokens".
+    -   Click "Create Token".
+    -   Use the "Edit zone DNS" template.
+    -   Under "Zone Resources", select your specific domain.
+    -   Create the token and copy the generated value.
+
+The script will securely prompt you for these values and will not save or log them.
+
+#### Manual DNS Configuration
+
+If you choose not to use the Cloudflare automation, the script will display a **DNS Checklist**. You must log in to your DNS provider (e.g., GoDaddy, Namecheap) and create the A, PTR, SPF, DMARC, and DKIM records exactly as specified.
+
+**Note on PTR Records:** The PTR (or Reverse DNS) record is the only record that cannot be automated via this script. It must always be set in the control panel of your VPS provider (e.g., DigitalOcean, Vultr, Linode).
 
 **Email delivery will fail if DNS is not configured correctly.**
 

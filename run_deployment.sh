@@ -25,7 +25,7 @@ echo "[INFO] [PHASE 2/5] Installing system dependencies and building frontend...
 
 # Update package lists and install core dependencies
 apt-get update
-apt-get install -y python3-pip python3-venv curl git
+apt-get install -y python3-pip python3-venv curl git jq
 
 # Build the frontend
 # We need Node.js and npm to do this.
@@ -70,10 +70,11 @@ systemctl daemon-reload
 # Deploy KumoMTA policies
 cp -r /root/sendpower/kumo_policy/* /opt/kumomta/etc/policy/
 
-# --- Phase 5: Finalization & DNS Checklist ---
-echo "[INFO] [PHASE 5/5] Finalizing setup and generating DNS checklist..."
+# --- Phase 5: Finalization & DNS Configuration ---
+echo "[INFO] [PHASE 5/5] Finalizing setup and configuring DNS..."
 
 SELECTOR="kumo1"
+SERVER_IP=$(curl -s ifconfig.me)
 
 # Generate DKIM key
 /opt/kumomta/sbin/kumo-cli dkim-create-key --domain "$DOMAIN_NAME" --selector "$SELECTOR"
@@ -94,32 +95,92 @@ EOF
 systemctl enable --now kumomta
 systemctl enable --now sendpower.service
 
-# Display the DNS checklist
-SERVER_IP=$(curl -s ifconfig.me)
-echo "----------------------------------------------------------------------"
-echo "[SUCCESS] Deployment is complete!"
-echo "ACTION REQUIRED: Please add the following DNS records at your registrar."
-echo "----------------------------------------------------------------------"
-echo "1. A Record:"
-echo "   Host: mail" 
-echo "   Value: $SERVER_IP"
+# --- DNS Configuration ---
+read -p "Do you want to automatically configure DNS via Cloudflare API? (y/n): " USE_CLOUDFLARE
 
-echo "\n2. PTR Record (Reverse DNS):"
-echo "   Contact your VPS provider to set the reverse DNS for $SERVER_IP to: mail.$DOMAIN_NAME"
+if [[ "$USE_CLOUDFLARE" == "y" || "$USE_CLOUDFLARE" == "Y" ]]; then
+    read -p "Please enter your Cloudflare Zone ID: " CF_ZONE_ID
+    read -s -p "Please enter your Cloudflare API Token: " CF_API_TOKEN
+    echo ""
 
-echo "\n3. SPF Record:"
-echo "   Host: @ (or $DOMAIN_NAME)"
-echo "   Type: TXT"
-echo "   Value: \"v=spf1 a:mail.$DOMAIN_NAME -all\""
+    if [ -z "$CF_ZONE_ID" ] || [ -z "$CF_API_TOKEN" ]; then
+        echo "[WARNING] Cloudflare credentials not provided. Skipping automatic DNS configuration."
+        USE_CLOUDFLARE="n"
+    fi
+fi
 
-echo "\n4. DMARC Record:"
-echo "   Host: _dmarc"
-echo "   Type: TXT"
-echo "   Value: \"v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@$DOMAIN_NAME\""
+create_cloudflare_record() {
+    TYPE=$1
+    NAME=$2
+    CONTENT=$3
+    
+    echo "[INFO] Creating Cloudflare DNS record: $TYPE $NAME"
+    
+    DATA=$(cat <<EOF
+{
+  "type": "$TYPE",
+  "name": "$NAME",
+  "content": "$CONTENT",
+  "ttl": 3600,
+  "proxied": false
+}
+EOF
+)
 
-echo "\n5. DKIM Record:"
-echo "   Host: $SELECTOR._domainkey"
-echo "   Type: TXT"
-echo "   Value: \"v=DKIM1; k=rsa; p=$DKIM_PUBLIC_KEY\""
-echo "----------------------------------------------------------------------"
+    RESPONSE=$(curl -s -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records" \
+         -H "Authorization: Bearer $CF_API_TOKEN" \
+         -H "Content-Type: application/json" \
+         --data "$DATA")
+
+    if [[ $(echo "$RESPONSE" | jq -r .success) == "true" ]]; then
+        echo "[SUCCESS] Successfully created $TYPE record for $NAME"
+    else
+        ERROR_MSG=$(echo "$RESPONSE" | jq -r '.errors[0].message')
+        echo "[ERROR] Failed to create $TYPE record for $NAME: $ERROR_MSG"
+    fi
+}
+
+if [[ "$USE_CLOUDFLARE" == "y" || "$USE_CLOUDFLARE" == "Y" ]]; then
+    echo "[INFO] Starting Cloudflare DNS configuration..."
+    create_cloudflare_record "A" "mail" "$SERVER_IP"
+    create_cloudflare_record "TXT" "@" "v=spf1 a:mail.$DOMAIN_NAME -all"
+    create_cloudflare_record "TXT" "_dmarc" "v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@$DOMAIN_NAME"
+    create_cloudflare_record "TXT" "$SELECTOR._domainkey" "v=DKIM1; k=rsa; p=$DKIM_PUBLIC_KEY"
+    
+    echo "----------------------------------------------------------------------"
+    echo "[SUCCESS] Cloudflare DNS configuration is complete!"
+    echo "ACTION REQUIRED: Please set the PTR Record (Reverse DNS) with your VPS provider."
+    echo "   Set the reverse DNS for $SERVER_IP to: mail.$DOMAIN_NAME"
+    echo "----------------------------------------------------------------------"
+
+else
+    # Display the DNS checklist
+    echo "----------------------------------------------------------------------"
+    echo "[SUCCESS] Deployment is complete!"
+    echo "ACTION REQUIRED: Please add the following DNS records at your registrar."
+    echo "----------------------------------------------------------------------"
+    echo "1. A Record:"
+    echo "   Host: mail" 
+    echo "   Value: $SERVER_IP"
+
+    echo "\\n2. PTR Record (Reverse DNS):"
+    echo "   Contact your VPS provider to set the reverse DNS for $SERVER_IP to: mail.$DOMAIN_NAME"
+
+    echo "\\n3. SPF Record:"
+    echo "   Host: @ (or $DOMAIN_NAME)"
+    echo "   Type: TXT"
+    echo "   Value: \\"v=spf1 a:mail.$DOMAIN_NAME -all\\""
+
+    echo "\\n4. DMARC Record:"
+    echo "   Host: _dmarc"
+    echo "   Type: TXT"
+    echo "   Value: \\"v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@$DOMAIN_NAME\\""
+
+    echo "\\n5. DKIM Record:"
+    echo "   Host: $SELECTOR._domainkey"
+    echo "   Type: TXT"
+    echo "   Value: \\"v=DKIM1; k=rsa; p=$DKIM_PUBLIC_KEY\\""
+    echo "----------------------------------------------------------------------"
+fi
+
 echo "After adding DNS records, run the smoke test: /root/sendpower/run_smoke_test.sh"
