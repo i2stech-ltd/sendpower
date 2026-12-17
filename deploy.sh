@@ -51,6 +51,63 @@ sudo cp /root/sendpower/sendpower.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now sendpower.service
 
+echo "[INFO] [PHASE 4/4] Generating DNS & Deliverability Configuration..."
+DOMAIN_NAME="your_domain.com" # IMPORTANT: Change this to your sending domain
+SELECTOR="kumo1"
+
+echo "[INFO] [4.1/4.3] Generating DKIM key..."
+sudo /opt/kumomta/sbin/kumo-cli dkim-create-key --domain "$DOMAIN_NAME" --selector "$SELECTOR"
+DKIM_PUBLIC_KEY=$(sudo cat "/opt/kumomta/etc/dkim/$DOMAIN_NAME/$SELECTOR.pub")
+
+
+echo "[INFO] [4.2/4.3] Updating KumoMTA policy to use new DKIM key..."
+cat <<EOF | sudo tee /opt/kumomta/etc/policy/dkim.lua
+kumo.on('dkim_sign', function(msg)
+  msg:dkim_sign(kumo.dkim.rsa_sha256_signer {
+    domain = '$DOMAIN_NAME',
+    selector = '$SELECTOR',
+    private_key = '/opt/kumomta/etc/dkim/$DOMAIN_NAME/$SELECTOR.key',
+  })
+end)
+EOF
+
+# Ensure the main init.lua loads the dkim policy
+echo "require 'dkim'" | sudo tee -a /opt/kumomta/etc/policy/init.lua
+
+sudo systemctl restart kumomta
+
+echo "[INFO] [4.3/4.3] DNS Configuration Checklist:"
+echo "----------------------------------------------------------------------"
+echo "ACTION REQUIRED: Please add the following DNS records at your registrar."
+echo "----------------------------------------------------------------------"
+echo "1. A Record:"
+echo "   Host: mail" 
+echo "   Value: (Your Server\'s IP Address)"
+
+echo "
+2. PTR Record (Reverse DNS):"
+echo "   Contact your VPS provider to set the reverse DNS for your IP to: mail.$DOMAIN_NAME"
+
+echo "
+3. SPF Record:"
+echo "   Host: @ (or $DOMAIN_NAME)"
+echo "   Type: TXT"
+echo "   Value: \"v=spf1 a:mail.$DOMAIN_NAME -all\""
+
+echo "
+4. DMARC Record:"
+echo "   Host: _dmarc"
+echo "   Type: TXT"
+echo "   Value: \"v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@$DOMAIN_NAME\""
+
+echo "
+5. DKIM Record:"
+echo "   Host: $SELECTOR._domainkey"
+echo "   Type: TXT"
+echo "   Value: \"v=DKIM1; k=rsa; p=$DKIM_PUBLIC_KEY\""
+echo "----------------------------------------------------------------------"
+
+
 echo "[SUCCESS] Deployment is complete. SendPower is running with KumoMTA."
 
 echo "[COMPLETE] Initial infrastructure migration to KumoMTA is complete."
