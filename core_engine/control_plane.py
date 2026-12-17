@@ -5,8 +5,49 @@ import subprocess
 import os
 import tempfile
 import json
+from pydantic import BaseModel
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
+
+class DeliveryEvent(BaseModel):
+    event_type: str
+    recipient: str
+    campaign_id: str
+    bounce_classification: str | None = None
+    feedback_report: str | None = None
+
+@app.post("/api/v1/webhooks/delivery-event")
+async def receive_delivery_event(event: DeliveryEvent):
+    """Receives bounce and FBL events from KumoMTA."""
+    logger.info(f"Received webhook event: {event.dict()}")
+    
+    # In a real application, you would add logic here to:
+    # 1. Look up the recipient in your database.
+    # 2. Mark the recipient as 'bounced' or 'complained'.
+    # 3. Exclude them from future mailings.
+    # 4. Store the event data for analytics.
+    
+    print(f"[WEBHOOK RECEIVED] Event: {event.event_type}, Recipient: {event.recipient}, Campaign: {event.campaign_id}")
+    
+    return {"status": "event received"}
+
+# This is a placeholder for the deliverability analytics data
+# In a real app, this would come from a database.
+DELIVERABILITY_DATA = {
+    "bounces": 12,
+    "complaints": 2,
+    "total_sent": 1000,
+}
+
+@app.get("/api/v1/analytics/deliverability")
+async def get_deliverability_analytics():
+    """Returns deliverability analytics for the frontend."""
+    return DELIVERABILITY_DATA
 
 # Serve the static files from the React build
 app.mount("/assets", StaticFiles(directory="frontend/dist/assets"), name="assets")

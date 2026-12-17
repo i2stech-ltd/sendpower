@@ -14,6 +14,14 @@ function App() {
   const [status, setStatus] = useState('Idle');
   const [log, setLog] = useState('No logs yet. Click "View Latest Errors" to fetch.');
   const [variables, setVariables] = useState(BUILT_IN_VARIABLES);
+  const [analytics, setAnalytics] = useState({ bounces: 0, complaints: 0, total_sent: 0 });
+
+  useEffect(() => {
+    // Fetch deliverability analytics from the backend
+    axios.get('/api/v1/analytics/deliverability')
+      .then(response => setAnalytics(response.data))
+      .catch(error => console.error('Error fetching analytics:', error));
+  }, []);
 
   useEffect(() => {
     if (recipientsFile) {
@@ -75,6 +83,9 @@ function App() {
       });
   };
 
+  const bounceRate = analytics.total_sent > 0 ? (analytics.bounces / analytics.total_sent) * 100 : 0;
+  const complaintRate = analytics.total_sent > 0 ? (analytics.complaints / analytics.total_sent) * 100 : 0;
+
   return (
     <div className="App">
       <div className="main-container">
@@ -102,10 +113,35 @@ function App() {
         </div>
         <div className="status-column">
           <div className="card">
+            <h2>Deliverability Analytics</h2>
+            <div className="stats-grid">
+              <div className="stat-card">
+                <h3>Total Sent</h3>
+                <p>{analytics.total_sent.toLocaleString()}</p>
+              </div>
+              <div className="stat-card">
+                <h3>Bounces</h3>
+                <p>{analytics.bounces.toLocaleString()}</p>
+              </div>
+              <div className="stat-card">
+                <h3>Complaints</h3>
+                <p>{analytics.complaints.toLocaleString()}</p>
+              </div>
+              <div className="stat-card">
+                <h3>Bounce Rate</h3>
+                <p>{bounceRate.toFixed(2)}%</p>
+              </div>
+              <div className="stat-card">
+                <h3>Complaint Rate</h3>
+                <p>{complaintRate.toFixed(2)}%</p>
+              </div>
+            </div>
+          </div>
+          <div className="card">
             <h2>Available Variables</h2>
             <p className="variables-info">Use variables like `{{name}}` in your subject or body. Custom variables are available when you upload a .csv file.</p>
             <div className="variables-list">
-              {variables.map(v => <span key={v} className="variable-tag">{{v}}</span>)}
+              {variables.map(v => <span key={v} className="variable-tag">{'{{v}}'}</span>)}
             </div>
           </div>
           <div className="card">
