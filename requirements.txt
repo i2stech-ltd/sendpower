@@ -1,6 +1,6 @@
 requests
 python-dotenv
-spamd_client
+aiospamc
 gunicorn
 fastapi
 uvicorn
