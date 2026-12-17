@@ -36,11 +36,22 @@ sudo apt-get install -y kumomta
 echo "[SUCCESS] KumoMTA has been installed."
 
 echo "[INFO] [PHASE 3/3] Deploying SendPower Application & SOTA Configuration..."
-echo "[TODO] This phase will involve:"
-echo "[TODO] 1. Syncing the latest application code from GitHub."
-echo "[TODO] 2. Installing Python dependencies."
-echo "[TODO] 3. Deploying custom Lua policy scripts to /opt/kumomta/etc/policy/."
-echo "[TODO] 4. Starting and enabling the KumoMTA service."
+echo "[INFO] [3.1/3.4] Syncing application code..."
+rsync -av --delete --exclude='.git' ./ /root/sendpower/
+
+echo "[INFO] [3.2/3.4] Deploying KumoMTA policy..."
+sudo mkdir -p /opt/kumomta/etc/policy
+sudo cp /root/sendpower/kumo_policy/init.lua /opt/kumomta/etc/policy/init.lua
+
+echo "[INFO] [3.3/3.4] Starting and enabling KumoMTA service..."
+sudo systemctl enable --now kumomta
+
+echo "[INFO] [3.4/3.4] Starting SendPower application service..."
+sudo cp /root/sendpower/sendpower.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sendpower.service
+
+echo "[SUCCESS] Deployment is complete. SendPower is running with KumoMTA."
 
 echo "[COMPLETE] Initial infrastructure migration to KumoMTA is complete."
 echo "[NEXT] Next steps are to implement the Lua policy and update the Python worker."
